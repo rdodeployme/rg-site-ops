@@ -202,12 +202,12 @@ const sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,a
 const SITEKEY='rg-site-ops-site';
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const MAP={
- sites:{t:'sites',f:{id:'id',name:'name',address:'address',tankL:'fuel_tank_l',storageLimit:'storage_limit_m3'}},
- streams:{t:'streams',f:{id:'id',name:'name',group:'grp',path:'path',cap:'cap',fee:'fee',sort:'sort',rate:'rate',rateUnit:'rate_unit',m3PerT:'m3_per_t',location:'location',rpw:'rpw'}},
+ sites:{t:'sites',f:{id:'id',name:'name',address:'address',tankL:'fuel_tank_l',storageLimit:'storage_limit_m3',notifyM3:'storage_notify_m3'}},
+ streams:{t:'streams',f:{id:'id',name:'name',group:'grp',path:'path',cap:'cap',fee:'fee',sort:'sort',rate:'rate',rateUnit:'rate_unit',m3PerT:'m3_per_t',location:'location',rpw:'rpw',kgPerM3:'kg_per_m3',kgPerItem:'kg_per_item'}},
  accounts:{t:'accounts',f:{id:'id',name:'name',type:'type'}},
  staff:{t:'staff',f:{id:'id',name:'name'}},
  dests:{t:'dests',f:{id:'id',name:'name'}},
- dockets:{t:'dockets',f:{id:'id',siteId:'site_id',no:'no',ts:'ts',atype:'atype',account:'account',rego:'rego',veh:'veh',streamId:'stream_id',gross:'gross',tare:'tare',vol:'vol',fee:'fee',pay:'pay',by:'by_name',notes:'notes',status:'status',items:'items',council:'council',trackerRef:'tracker_ref'}},
+ dockets:{t:'dockets',f:{id:'id',siteId:'site_id',no:'no',ts:'ts',atype:'atype',account:'account',rego:'rego',veh:'veh',streamId:'stream_id',gross:'gross',tare:'tare',vol:'vol',fee:'fee',pay:'pay',by:'by_name',notes:'notes',status:'status',items:'items',council:'council',trackerRef:'tracker_ref',weightMethod:'weight_method',estKg:'est_kg'}},
  outbound:{t:'outbound',f:{id:'id',siteId:'site_id',ts:'ts',streamId:'stream_id',destId:'dest_id',path:'path',tonnes:'tonnes',ref:'ref',notes:'notes',revenue:'revenue',cost:'cost'}},
  adjust:{t:'adjust',f:{id:'id',siteId:'site_id',ts:'ts',streamId:'stream_id',tonnes:'tonnes',reason:'reason',by:'by_name'}},
  log:{t:'site_log',f:{id:'id',siteId:'site_id',ts:'ts',type:'type',text:'text',by:'by_name'}},
@@ -226,7 +226,7 @@ const MAP={
 };
 const ORDER=['access','settings','sites','streams','accounts','staff','dests','assets','dockets','outbound','adjust','log','fuel','maint','costs','labour','nonconf','incidents','checks','meters','takings']; // parents before children
 const TSF=['ts','removedTs','epaTs','nextDue'];
-const NUMF=['m3PerT','storageLimit','reading','cash','card','gross','tare','vol','tonnes','sort','tankL','rate','items','revenue','cost','meter','serviceEvery','lastService','litres','price','total','downtime','parts','labourCost','amount','hours'];
+const NUMF=['kgPerM3','kgPerItem','notifyM3','estKg','m3PerT','storageLimit','reading','cash','card','gross','tare','vol','tonnes','sort','tankL','rate','items','revenue','cost','meter','serviceEvery','lastService','litres','price','total','downtime','parts','labourCost','amount','hours'];
 function toDb(col,o){const r={};for(const [k,c] of Object.entries(MAP[col].f)){let v=o[k];
   if(TSF.includes(k))v=v==null||v===''?null:new Date(v).toISOString();
   else if(k==='rpw')v=v===true;
@@ -300,7 +300,11 @@ const num=v=>v===''||v==null?null:Number(v);
 const stream=id=>S.streams.find(s=>s.id===id)||{name:'(removed stream)',path:'recycle'};
 const dest=id=>S.dests.find(s=>s.id===id)||{name:'—'};
 const here=a=>a.filter(x=>x.siteId===S.site);
-const netT=d=>(num(d.gross)!=null&&num(d.tare)!=null)?Math.max(0,(d.gross-d.tare))/1000:(num(d.netKg)!=null?d.netKg/1000:0);
+function estKg(d){const s=S.streams.find(x=>x.id===d.streamId)||{};const v=num(d.vol),it=num(d.items),km=num(s.kgPerM3),ki=num(s.kgPerItem);
+  if(it!=null&&ki!=null)return {kg:it*ki,method:'Estimated from item count'};if(v!=null&&km!=null)return {kg:v*km,method:'Estimated from volume'};return null}
+const weighed=d=>num(d.gross)!=null&&num(d.tare)!=null;
+const netT=d=>{if(weighed(d))return Math.max(0,(d.gross-d.tare))/1000;if(d.status==='onsite')return 0;if(num(d.estKg)!=null)return d.estKg/1000;const e=estKg(d);return e?e.kg/1000:0};
+const isEst=d=>!weighed(d)&&d.status!=='onsite'&&netT(d)>0;
 const PATH={recycle:'Recycled',reuse:'Reused',export:'Exported as commodity',sort:'Sort on floor',residual:'Residual to landfill'};
 const OUTPATH={recycle:'Recycled',reuse:'Reused / donated',export:'Exported as commodity',residual:'Residual to landfill'};
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),2200)}
@@ -424,7 +428,7 @@ let outFilter={from:today0.slice(0,8)+'01',to:today0};
 
 function nextDocketNo(){
   const k=dkey(new Date()).replace(/-/g,'').slice(2);
-  const n=S.dockets.filter(d=>d.no&&d.no.includes(k)).length+1;
+  const n=S.dockets.filter(d=>d.no&&d.no.startsWith('RG-'+k+'-')).reduce((m,d)=>Math.max(m,parseInt(d.no.split('-')[2],10)||0),0)+1;
   return 'RG-'+k+'-'+String(n).padStart(3,'0');
 }
 function opts(list,sel,blank){return (blank?`<option value="">${blank}</option>`:'')+list.map(o=>`<option value="${esc(o.id??o)}" ${String(o.id??o)===String(sel)?'selected':''}>${esc(o.name??o)}</option>`).join('')}
@@ -439,12 +443,12 @@ function docketDlg(id){
     <div class="f"><label>Customer / account</label><input name="account" list="acclist" value="${esc(d.account)}" placeholder="Leave blank for public"><datalist id="acclist">${acc.map(a=>`<option value="${esc(a)}">`).join('')}</datalist></div>
     <div class="f"><label>Vehicle rego</label><input name="rego" value="${esc(d.rego)}" style="text-transform:uppercase"></div>
     <div class="f"><label>Vehicle</label><select name="veh">${opts(['Car','Ute','Car + trailer','Van','Tipper','Truck','Hook-lift / skip','Semi / B-double','Other'],d.veh||'Ute')}</select></div>
-    <div class="f wide"><label>Material stream</label><select name="streamId" required onchange="feeCalc()">${opts(S.streams,d.streamId,'Choose a stream')}</select></div>
+    <div class="f wide"><label>Material stream</label><select name="streamId" required onchange="calcNet()">${opts(S.streams,d.streamId,'Choose a stream')}</select></div>
     <div class="f"><label>Gross (weigh in) kg</label><input name="gross" type="number" inputmode="numeric" min="0" step="1" value="${d.gross??''}" oninput="calcNet()"></div>
     <div class="f"><label>Tare (weigh out) kg</label><input name="tare" type="number" inputmode="numeric" min="0" step="1" value="${d.tare??''}" oninput="calcNet()"><div class="hint">Leave blank while the vehicle is still on site</div></div>
     <div class="f"><label>Net</label><div class="calc" id="netout">—</div></div>
-    <div class="f"><label>Volume m³ (optional)</label><input name="vol" type="number" step="0.1" min="0" value="${d.vol??''}" oninput="feeCalc()"></div>
-    <div class="f"><label>Items (optional)</label><input name="items" type="number" step="1" min="0" value="${d.items??''}" oninput="feeCalc()" placeholder="e.g. mattresses, tyres"></div>
+    <div class="f"><label>Volume m³ (optional)</label><input name="vol" type="number" step="0.1" min="0" value="${d.vol??''}" oninput="calcNet()"></div>
+    <div class="f"><label>Items (optional)</label><input name="items" type="number" step="1" min="0" value="${d.items??''}" oninput="calcNet()" placeholder="e.g. mattresses, tyres"></div>
     <div class="f"><label>Gate fee $ (inc GST, as charged)</label><input name="fee" type="number" step="0.01" min="0" value="${d.fee??''}" ${d.fee!=null?'data-touched="1"':''} oninput="this.dataset.touched=1"><div class="hint" id="feehint"></div></div>
     <div class="f"><label>Council area (residents)</label><select name="council">${opts(['',...COUNCILS],d.council||'')}</select><div class="hint">For resident discounts and council reporting</div></div>
     <div class="f"><label>Waste Tracker ref</label><input name="trackerRef" value="${esc(d.trackerRef)}" placeholder="Reportable priority waste only"></div>
@@ -459,6 +463,7 @@ function docketDlg(id){
     o.no=f.no;o.ts=new Date(f.ts).getTime();o.atype=f.atype;o.account=f.account.trim();o.rego=f.rego.toUpperCase().trim();o.veh=f.veh;o.streamId=f.streamId;
     o.gross=num(f.gross);o.tare=num(f.tare);o.vol=num(f.vol);o.items=num(f.items);o.council=f.council;o.trackerRef=f.trackerRef.trim();o.fee=num(f.fee);o.pay=f.pay;o.by=f.by.trim();o.notes=f.notes.trim();
     o.status=(o.gross!=null&&o.tare==null)?'onsite':'complete';
+    if(weighed(o)){o.weightMethod='Weighbridge';o.estKg=null}else if(o.status==='complete'){const e=estKg(o);o.weightMethod=e?e.method:'Not weighed';o.estKg=e?Math.round(e.kg*10)/10:null}
     if(o.gross!=null&&o.tare!=null&&o.tare>o.gross){toast('Tare is heavier than gross — check the weights');return false}
     if(o.account&&!S.accounts.find(a=>a.name===o.account))S.accounts.push({id:uid(),name:o.account,type:o.atype});
     addStaff(o.by);
@@ -467,7 +472,10 @@ function docketDlg(id){
   });
   calcNet();
 }
-function calcNet(){const f=$('#dlgform');if(!f.gross)return;const g=num(f.gross.value),t=num(f.tare.value);$('#netout').textContent=(g!=null&&t!=null)?t1(Math.max(0,g-t)/1000)+' t':(g!=null?'Awaiting weigh-out':'—');feeCalc()}
+function calcNet(){const f=$('#dlgform');if(!f.gross)return;const g=num(f.gross.value),t=num(f.tare.value);let txt='—';
+  if(g!=null&&t!=null)txt=t1(Math.max(0,g-t)/1000)+' t';else if(g!=null)txt='Awaiting weigh-out';
+  else{const e=estKg({streamId:f.streamId.value,vol:f.vol.value,items:f.items.value});txt=e?'≈ '+t1(e.kg/1000)+' t (estimate)':(f.vol.value||f.items.value?'No estimate — set kg per m³ or per item in Setup':'—')}
+  $('#netout').textContent=txt;feeCalc()}
 const RATEU={t:'per tonne',m3:'per m³',item:'per item',load:'per load',free:'free stream'};
 function feeCalc(){const f=$('#dlgform');if(!f||!f.fee||!f.streamId)return;const h=$('#feehint');const s=S.streams.find(x=>x.id===f.streamId.value);
   if(!s){h.textContent='';return}
@@ -555,7 +563,7 @@ function vReport(){
    `<button class="btn" onclick="window.print()">Print</button><button class="btn pri" onclick="exportReport()">Export CSV</button>`)+
   periodBar()+`
   <div class="grid g4 mt">
-    <div class="card kpi"><div class="l">Received</div><div class="v">${t1(p.received)}<small>t</small></div><div class="h">${p.ds.length} gate dockets</div></div>
+    <div class="card kpi"><div class="l">Received</div><div class="v">${t1(p.received)}<small>t</small></div><div class="h">${p.ds.length} gate dockets${(()=>{const e=sum(p.ds.filter(isEst),netT);return e?` · ${t1(e)} t estimated from volume or count`:''})()}</div></div>
     <div class="card kpi"><div class="l">Recovered</div><div class="v">${t1(p.recovered)}<small>t</small></div><div class="h">Recycled, reused or exported</div></div>
     <div class="card kpi"><div class="l">Residual to landfill</div><div class="v">${t1(p.residual)}<small>t</small></div><div class="h">Reported in full</div></div>
     <div class="card kpi feature"><div class="l">Diversion rate</div><div class="v">${p.div==null?'—':(p.div*100).toFixed(1)+'<small>%</small>'}</div><div class="h">${t1(Math.max(0,p.received-p.recovered-p.residual))} t still on site or in process</div></div>
@@ -595,14 +603,14 @@ function logDlg(){
 function vSetup(){
   return head('Setup','Fill out your site','Everything here is yours to change. Start with sites and streams, then add customers, staff and destinations — or let them build up as you use the gate and outbound forms.')+
   `<div class="grid g2">
-   <div class="card list-edit"><h2>Sites</h2>${S.sites.map(s=>`<div class="item"><input value="${esc(s.name)}" onchange="upd('sites','${s.id}','name',this.value)" style="flex:1" aria-label="Site name"><input value="${esc(s.address)}" placeholder="Address" onchange="upd('sites','${s.id}','address',this.value)" style="flex:1.4" aria-label="Address"><input type="number" min="0" value="${s.tankL??''}" placeholder="Fuel tank L" title="Site fuel tank size in litres" onchange="upd('sites','${s.id}','tankL',num(this.value))" style="width:110px" aria-label="Fuel tank litres"><input type="number" min="0" value="${s.storageLimit??''}" placeholder="Storage limit m³" title="Maximum waste stored on site under the EPA registration, in m³" onchange="upd('sites','${s.id}','storageLimit',num(this.value))" style="width:140px" aria-label="Storage limit m3">${S.sites.length>1?`<button class="btn sm ghost danger" onclick="rmSite('${s.id}')">Remove</button>`:''}</div>`).join('')}
+   <div class="card list-edit"><h2>Sites</h2>${S.sites.map(s=>`<div class="item"><input value="${esc(s.name)}" onchange="upd('sites','${s.id}','name',this.value)" style="flex:1" aria-label="Site name"><input value="${esc(s.address)}" placeholder="Address" onchange="upd('sites','${s.id}','address',this.value)" style="flex:1.4" aria-label="Address"><input type="number" min="0" value="${s.tankL??''}" placeholder="Fuel tank L" title="Site fuel tank size in litres" onchange="upd('sites','${s.id}','tankL',num(this.value))" style="width:110px" aria-label="Fuel tank litres"><input type="number" min="0" value="${s.storageLimit??''}" placeholder="Storage limit m³" title="Maximum waste stored on site under the EPA registration, in m³" onchange="upd('sites','${s.id}','storageLimit',num(this.value))" style="width:140px" aria-label="Storage limit m3"><input type="number" min="0" value="${s.notifyM3??''}" placeholder="EPA notify at m³" title="Stored volume at which EPA must be notified" onchange="upd('sites','${s.id}','notifyM3',num(this.value))" style="width:140px" aria-label="Notify EPA above m3">${S.sites.length>1?`<button class="btn sm ghost danger" onclick="rmSite('${s.id}')">Remove</button>`:''}</div>`).join('')}
     <button class="btn sm mt" onclick="S.sites.push({id:uid(),name:'New site',address:''});save();render()">Add site</button></div>
    <div class="card list-edit"><h2>Customers & accounts</h2>${S.accounts.length?S.accounts.map(a=>`<div class="item"><input value="${esc(a.name)}" onchange="upd('accounts','${a.id}','name',this.value)" style="flex:1" aria-label="Account"><select onchange="upd('accounts','${a.id}','type',this.value)">${opts(['Trade account','Council','Group business','Other'],a.type)}</select><button class="btn sm ghost danger" onclick="rm('accounts','${a.id}')">Remove</button></div>`).join(''):'<p class="sub" style="margin:0 0 6px">None yet. Typing a new name on a docket adds it here.</p>'}
     <button class="btn sm mt" onclick="S.accounts.push({id:uid(),name:'New account',type:'Trade account'});save();render()">Add account</button></div>
   </div>
-  <div class="card list-edit mt"><div class="row" style="justify-content:space-between"><h2>Material streams & price list</h2><span style="font-size:13px;color:var(--muted)">Gate price fills in the fee on each docket · capacity drives the stockpile bars</span></div>
-   <div class="tw"><table><thead><tr><th>Stream</th><th>Group</th><th>Default pathway</th><th class="num">Capacity t</th><th class="num">Gate price $</th><th>Charged</th><th class="num">m³ per t</th><th>Location / bay</th><th>Priority waste</th><th></th></tr></thead><tbody>
-   ${S.streams.map(s=>`<tr><td><input value="${esc(s.name)}" onchange="upd('streams','${s.id}','name',this.value)" style="width:100%;min-width:160px"></td><td><input value="${esc(s.group)}" onchange="upd('streams','${s.id}','group',this.value)" style="width:100%;min-width:110px"></td><td><select onchange="upd('streams','${s.id}','path',this.value)">${opts(Object.entries(PATH).map(([id,name])=>({id,name})),s.path)}</select></td><td class="num"><input type="number" min="0" value="${esc(s.cap)}" onchange="upd('streams','${s.id}','cap',this.value)" style="width:90px"></td><td class="num"><input type="number" min="0" step="0.01" value="${s.rate??''}" onchange="upd('streams','${s.id}','rate',num(this.value))" style="width:90px" aria-label="Gate price"></td><td><select onchange="upd('streams','${s.id}','rateUnit',this.value)" aria-label="Charged per">${opts([{id:'',name:'Not set'},...Object.entries(RATEU).map(([id,name])=>({id,name}))],s.rateUnit||'')}</select></td><td class="num"><input type="number" min="0" step="0.1" value="${s.m3PerT??''}" onchange="upd('streams','${s.id}','m3PerT',num(this.value))" style="width:80px" aria-label="m3 per tonne"></td><td><input value="${esc(s.location)}" onchange="upd('streams','${s.id}','location',this.value)" style="width:100%;min-width:110px" aria-label="Location"></td><td style="text-align:center"><input type="checkbox" ${s.rpw===true?'checked':''} onchange="upd('streams','${s.id}','rpw',this.checked)" aria-label="Reportable priority waste"></td><td><button class="btn sm ghost danger" onclick="rm('streams','${s.id}')">Remove</button></td></tr>`).join('')}
+  <div class="card list-edit mt"><div class="row" style="justify-content:space-between"><h2>Material streams & price list</h2><span style="font-size:13px;color:var(--muted)">Gate price fills in the fee · kg per m³ or per item estimates loads that aren't weighed · capacity drives the stockpile bars</span></div>
+   <div class="tw"><table><thead><tr><th>Stream</th><th>Group</th><th>Default pathway</th><th class="num">Capacity t</th><th class="num">Gate price $</th><th>Charged</th><th class="num">m³ per t</th><th class="num">kg per m³</th><th class="num">kg per item</th><th>Location / bay</th><th>Priority waste</th><th></th></tr></thead><tbody>
+   ${S.streams.map(s=>`<tr><td><input value="${esc(s.name)}" onchange="upd('streams','${s.id}','name',this.value)" style="width:100%;min-width:160px"></td><td><input value="${esc(s.group)}" onchange="upd('streams','${s.id}','group',this.value)" style="width:100%;min-width:110px"></td><td><select onchange="upd('streams','${s.id}','path',this.value)">${opts(Object.entries(PATH).map(([id,name])=>({id,name})),s.path)}</select></td><td class="num"><input type="number" min="0" value="${esc(s.cap)}" onchange="upd('streams','${s.id}','cap',this.value)" style="width:90px"></td><td class="num"><input type="number" min="0" step="0.01" value="${s.rate??''}" onchange="upd('streams','${s.id}','rate',num(this.value))" style="width:90px" aria-label="Gate price"></td><td><select onchange="upd('streams','${s.id}','rateUnit',this.value)" aria-label="Charged per">${opts([{id:'',name:'Not set'},...Object.entries(RATEU).map(([id,name])=>({id,name}))],s.rateUnit||'')}</select></td><td class="num"><input type="number" min="0" step="0.1" value="${s.m3PerT??''}" onchange="upd('streams','${s.id}','m3PerT',num(this.value))" style="width:80px" aria-label="m3 per tonne"></td><td class="num"><input type="number" min="0" step="1" value="${s.kgPerM3??''}" onchange="upd('streams','${s.id}','kgPerM3',num(this.value))" style="width:80px" aria-label="kg per m3"></td><td class="num"><input type="number" min="0" step="0.1" value="${s.kgPerItem??''}" onchange="upd('streams','${s.id}','kgPerItem',num(this.value))" style="width:80px" aria-label="kg per item"></td><td><input value="${esc(s.location)}" onchange="upd('streams','${s.id}','location',this.value)" style="width:100%;min-width:110px" aria-label="Location"></td><td style="text-align:center"><input type="checkbox" ${s.rpw===true?'checked':''} onchange="upd('streams','${s.id}','rpw',this.checked)" aria-label="Reportable priority waste"></td><td><button class="btn sm ghost danger" onclick="rm('streams','${s.id}')">Remove</button></td></tr>`).join('')}
    </tbody></table></div>
    <button class="btn sm mt" onclick="S.streams.push({id:uid(),name:'New stream',group:'Other',path:'recycle',cap:'',fee:'',sort:S.streams.reduce((m,x)=>Math.max(m,x.sort||0),0)+1});save();render()">Add stream</button></div>
   <div class="grid g2 mt">
@@ -623,11 +631,19 @@ function vSetup(){
     <div class="f"><label>LPG kg CO₂-e per L</label><input type="number" step="0.01" value="${esc(setting('f_lpg'))}" onchange="setSetting('f_lpg',this.value)"></div>
     <div class="f"><label>Electricity kg CO₂-e per kWh</label><input type="number" step="0.01" value="${esc(setting('f_elec'))}" onchange="setSetting('f_elec',this.value)"></div>
    </div></div>
+  <div class="card mt"><div class="row" style="justify-content:space-between"><h2>Change log</h2><button class="btn sm" onclick="loadAudit()">${auditRows?'Refresh':'Show recent changes'}</button></div><p class="sub" style="margin:0 0 10px">Every edit and deletion is recorded by the database with who made it and the previous values. Nothing can be removed from this log from the portal.</p>${auditRows?auditTable():''}</div>
   <div class="card mt"><h2>Account & data</h2><p class="sub" style="margin:0 0 14px">Signed in as <b>${esc(S.user)}</b>. Everything here is saved to the Recycle Group site-operations database and shared with every signed-in staff member.</p>
    <div class="row"><button class="btn" onclick="backup()">Download a copy of all data</button><button class="btn" onclick="signOut()">Sign out</button></div></div>`;
 }
 function addAccess(){const v=$('#newacc').value.trim().toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)){toast('Enter a full email address');return}if(S.access.some(a=>a.email.toLowerCase()===v)){toast('Already on the list');return}S.access.push({id:uid(),email:v,addedBy:S.user});save();render();toast(v+' can now sign in once their login exists')}
 function rmAccess(id){if(!confirm('Remove this person\'s access?'))return;S.access=S.access.filter(a=>a.id!==id);save();render()}
+let auditRows=null;
+async function loadAudit(){const {data,error}=await sb.from('audit_log').select('*').order('ts',{ascending:false}).limit(100);if(error){toast('Could not load the change log');return}auditRows=data;render()}
+const TBL={dockets:'Gate docket',outbound:'Outbound load',fuel:'Fuel',maintenance:'Service / repair',costs:'Expense',labour:'Labour',nonconform:'Non-conforming waste',incidents:'Incident',checks:'Site check',meters:'Meter reading',takings:'Takings',streams:'Stream',sites:'Site',assets:'Machine',staff_access:'Approved email',adjust:'Stock adjustment',site_log:'Site log',accounts:'Account',dests:'Destination',staff:'Staff',settings:'Setting'};
+function auditTable(){if(!auditRows.length)return '<div class="empty" style="padding:20px"><b>No changes yet</b>Edits and deletions will appear here.</div>';
+  return `<div class="tw"><table><thead><tr><th>When</th><th>Who</th><th>Record</th><th>Change</th><th>Details</th></tr></thead><tbody>${auditRows.map(r=>{const o=r.old||{},n=r.new||{};
+    const ch=r.op==='DELETE'?'Deleted':Object.keys(n).filter(k=>!['updated_at','created_at'].includes(k)&&JSON.stringify(o[k])!==JSON.stringify(n[k])).map(k=>`${k}: ${o[k]??'—'} → ${n[k]??'—'}`).join(' · ');
+    return `<tr><td class="mono">${dt(r.ts)} ${tm(r.ts)}</td><td>${esc(r.actor_email)}</td><td>${esc(TBL[r.table_name]||r.table_name)}${o.no?' '+esc(o.no):''}</td><td><span class="tag ${r.op==='DELETE'?'res':''}">${r.op==='DELETE'?'Deleted':'Edited'}</span></td><td style="font-size:13px;max-width:520px">${esc(r.op==='DELETE'?Object.entries(o).filter(([k,v])=>v!=null&&!['created_at','updated_at','created_by','site_id'].includes(k)).slice(0,8).map(([k,v])=>k+': '+v).join(' · '):ch)}</td></tr>`}).join('')}</tbody></table></div>`}
 function upd(col,id,k,v){const o=S[col].find(x=>x.id===id);if(o){o[k]=v;save();if(col==='sites')renderNav()}}
 function rm(col,id){
   if(col==='streams'&&(S.dockets.some(d=>d.streamId===id)||S.outbound.some(o=>o.streamId===id))){toast('That stream has loads against it — rename it instead');return}
@@ -635,7 +651,7 @@ function rm(col,id){
   if(col==='dests'&&S.outbound.some(o=>o.destId===id)){toast('That destination has loads against it — rename it instead');return}
   S[col]=S[col].filter(x=>x.id!==id);save();render();}
 function rmSite(id){if(S.dockets.some(d=>d.siteId===id)){toast('That site has dockets — rename it instead');return}S.sites=S.sites.filter(s=>s.id!==id);if(S.site===id)S.site=S.sites[0].id;save();render()}
-function delItem(col,id,noDlg){if(!confirm('Delete this record?'))return;S[col]=S[col].filter(x=>x.id!==id);save();if(!noDlg)$('#dlg').close();render();toast('Deleted')}
+function delItem(col,id,noDlg){if(!confirm('Delete this record? A copy is kept in the change log under Setup.'))return;S[col]=S[col].filter(x=>x.id!==id);save();if(!noDlg)$('#dlg').close();render();toast('Deleted')}
 
 /* ---------- dialog ---------- */
 let dlgSubmit=null;
@@ -719,7 +735,7 @@ function alerts(){const a=[];
   here(S.maint).filter(m=>m.status==='Open').forEach(m=>a.push(['res',`${asset(m.assetId).name}: ${m.kind.toLowerCase()} open since ${dt(m.ts)}`,`maintDlg('${m.id}')`]));
   siteAssets().filter(x=>x.active!==false).forEach(x=>{const st=serviceState(x);if(st.k==='over'||st.k==='soon')a.push([st.k==='over'?'res':'on',`${x.name}: ${st.t}`,`maintDlg(null,'${x.id}')`])});
   const soh=stockOnHand();S.streams.forEach(s=>{const c=num(s.cap);if(c&&soh[s.id]/c>.85)a.push(['on',`${s.name} stockpile at ${Math.round(soh[s.id]/c*100)}% of capacity`,`go('stock')`])});
-  const sv=storedVolume();if(sv.limit&&sv.m3/sv.limit>.9)a.push(['res',`Stored waste at ${Math.round(sv.m3/sv.limit*100)}% of the ${sv.limit.toLocaleString('en-AU')} m³ limit`,`go('compliance')`]);
+  const sv=storedVolume();if(sv.notify&&sv.m3>sv.notify)a.push(['res',`Stored waste is ${Math.round(sv.m3).toLocaleString('en-AU')} m³ — over the ${sv.notify.toLocaleString('en-AU')} m³ EPA notification point. Call EPA now and log it as an incident.`,`incDlg()`]);else if(sv.notify&&sv.m3>sv.notify*.9)a.push(['on',`Stored waste is ${Math.round(sv.m3).toLocaleString('en-AU')} m³, approaching the ${sv.notify.toLocaleString('en-AU')} m³ EPA notification point`,`go('compliance')`]);
   here(S.nonconf).filter(x=>x.status!=='Removed'&&daysSince(x.ts)>=14).forEach(x=>a.push([daysSince(x.ts)>21?'res':'on',`Non-conforming waste held ${daysSince(x.ts)} days: ${x.description}`,`ncDlg('${x.id}')`]));
   here(S.incidents).filter(x=>x.epa==='Not yet decided').forEach(x=>a.push(['res',`${x.type} on ${dt(x.ts)} has no EPA notification decision`,`incDlg('${x.id}')`]));
   const tk=tankLevel();if(tk.cap&&tk.level/tk.cap<.2)a.push(['on',`Site fuel tank is low: about ${Math.max(0,Math.round(tk.level)).toLocaleString('en-AU')} L left`,`go('fuel')`]);
@@ -968,7 +984,7 @@ function setting(k){const r=S.settings.find(x=>x.id===k);return r&&r.value!==''&
 function setSetting(k,v){let r=S.settings.find(x=>x.id===k);if(!r){r={id:k,value:''};S.settings.push(r)}r.value=String(v??'');save();toast('Saved')}
 const COUNCILS=['Greater Geelong','Queenscliff','Surf Coast','Golden Plains','Wyndham','Colac Otway','Other council','Not asked'];
 const CHECK_KINDS=['Fire equipment','Fire risk & stockpile separation','Emergency plan review','Stormwater & drains','Dust, odour & litter','Weighbridge test or verification','Housekeeping & signage','Other'];
-const INC_TYPES=['Fire or smoke','Spill or leak','Injury','Near miss','Complaint — odour','Complaint — dust','Complaint — noise','Complaint — other','Illegal dumping at gate','Other'];
+const INC_TYPES=['Stored waste over EPA notification point','Fire or smoke','Spill or leak','Injury','Near miss','Complaint — odour','Complaint — dust','Complaint — noise','Complaint — other','Illegal dumping at gate','Other'];
 const UTILS={water:['Water','kL'],elec:['Electricity','kWh'],gas:['Gas','MJ'],solar:['Solar generated','kWh']};
 const daysSince=ts=>Math.floor((Date.now()-ts)/864e5);
 const site=()=>S.sites.find(s=>s.id===S.site)||{};
@@ -976,7 +992,7 @@ function prevPeriod(from,to){const a=new Date(from+'T00:00'),b=new Date(to+'T00:
 
 /* ----- stored volume ----- */
 function storedVolume(){const soh=stockOnHand();let m3=0,unknownT=0;const rows=S.streams.map(s=>{const t=Math.max(0,soh[s.id]||0),d=num(s.m3PerT);const v=d!=null?t*d:null;if(v!=null)m3+=v;else unknownT+=t;return {s,t,v}}).filter(r=>r.t>0.0001);
-  return {rows,m3,unknownT,limit:num(site().storageLimit)}}
+  const limit=num(site().storageLimit),notify=num(site().notifyM3)??(limit?limit*.9:null);return {rows,m3,unknownT,limit,notify}}
 
 /* ----- utilities ----- */
 function meterUsage(from,to){const out={};Object.keys(UTILS).forEach(u=>{const rs=here(S.meters).filter(m=>m.utility===u&&num(m.reading)!=null).sort((a,b)=>a.ts-b.ts);let use=0,cnt=0;
@@ -1002,7 +1018,7 @@ function vCompliance(){
   return head('Compliance & EPA','Registration, records and risk','The records a waste and resource recovery site is expected to keep: what is stored and where, waste that should not have been accepted, incidents and complaints, and routine site checks. Check every requirement against your own EPA registration.',
    `<button class="btn" onclick="exportCompliance()">Export CSV</button><button class="btn" onclick="checkDlg()">Log a site check</button><button class="btn" onclick="incDlg()">Log incident or complaint</button><button class="btn pri" onclick="ncDlg()">Hold non-conforming waste</button>`)+
   `<div class="grid g4">
-   <div class="card kpi ${pct!=null&&pct>.9?'feature':''}"><div class="l">Waste stored on site</div><div class="v">${Math.round(sv.m3).toLocaleString('en-AU')}<small>m³</small></div><div class="h">${sv.limit?`${Math.round(pct*100)}% of the ${sv.limit.toLocaleString('en-AU')} m³ limit`:'Set the storage limit in Setup'}${sv.unknownT>0?` · ${t1(sv.unknownT)} t has no m³ factor`:''}</div>${sv.limit?`<div class="bar" style="margin-top:10px"><i class="${pct>.9?'hi':''}" style="width:${Math.min(100,pct*100)}%"></i></div>`:''}</div>
+   <div class="card kpi ${pct!=null&&pct>.9?'feature':''}"><div class="l">Waste stored on site</div><div class="v">${Math.round(sv.m3).toLocaleString('en-AU')}<small>m³</small></div><div class="h">${sv.limit?`EPA notification above ${(sv.notify||0).toLocaleString('en-AU')} m³ · cap ${sv.limit.toLocaleString('en-AU')} m³`:'Set the storage limit in Setup'}${sv.unknownT>0?` · ${t1(sv.unknownT)} t has no m³ factor`:''}</div>${sv.limit?`<div class="bar" style="margin-top:10px"><i class="${pct>.9?'hi':''}" style="width:${Math.min(100,pct*100)}%"></i></div>`:''}</div>
    <div class="card kpi"><div class="l">Non-conforming waste held</div><div class="v">${held.length}</div><div class="h">${held.length?'Oldest held '+Math.max(...held.map(x=>daysSince(x.ts)))+' days':'Nothing in the holding area'}</div></div>
    <div class="card kpi"><div class="l">Open incidents & complaints</div><div class="v">${openInc.length}</div><div class="h">${openInc.filter(x=>x.epa==='Not yet decided').length} awaiting an EPA notification decision</div></div>
    <div class="card kpi"><div class="l">Checks overdue</div><div class="v">${overdue.length}</div><div class="h">${overdue.length?esc(overdue.map(c=>c.kind).join(', ')):'All checks current'}</div></div>
@@ -1158,7 +1174,8 @@ function insights(from,to){
   const tgt=num(setting('div_target'));if(tgt!=null&&p.div!=null&&p.div*100<tgt)add('act','Diversion',`Diversion is ${(p.div*100).toFixed(1)}% against a ${tgt}% target`,`${t1(p.residual)} t went to landfill. Look at what's in the residual and whether a stream could be separated earlier.`,`go('report')`);
   const lev=num(setting('levy'));if(lev&&p.residual)add('look','Diversion',`Residual to landfill carries about ${m0(p.residual*lev)} in levy`,`${t1(p.residual)} t at ${money(lev)}/t landfill levy (set in Setup), before the gate fee at landfill.`,`go('report')`);
   // stockpiles & compliance
-  const sv=storedVolume();if(sv.limit&&sv.m3/sv.limit>.8)add(sv.m3/sv.limit>.9?'act':'look','Compliance',`Stored waste is at ${Math.round(sv.m3/sv.limit*100)}% of the ${sv.limit.toLocaleString('en-AU')} m³ limit`,'Move outbound loads before the limit is reached — exceeding it must be notified to EPA immediately.',`go('compliance')`);
+  const sv=storedVolume();if(sv.notify&&sv.m3>sv.notify*.85)add(sv.m3>sv.notify?'act':'look','Compliance',sv.m3>sv.notify?`Stored waste (${Math.round(sv.m3).toLocaleString('en-AU')} m³) is over the ${sv.notify.toLocaleString('en-AU')} m³ EPA notification point`:`Stored waste is ${Math.round(sv.m3).toLocaleString('en-AU')} m³, approaching the ${sv.notify.toLocaleString('en-AU')} m³ EPA notification point`,sv.m3>sv.notify?'EPA must be told immediately. Log the call as an incident with the EPA reference, then move outbound loads.':'Book outbound loads now so the notification point is not crossed.',sv.m3>sv.notify?`incDlg()`:`go('compliance')`);
+  const ne=p.ds.filter(d=>!weighed(d)&&d.status!=='onsite'&&!netT(d));if(ne.length)add('data','Gate',`${ne.length} docket${ne.length>1?'s':''} with no weight and no estimate`,'Set kg per m³ or kg per item for the stream in Setup so these loads count towards tonnes, stock and diversion.',`go('setup')`);
   if(sv.unknownT>1)add('data','Compliance',`${t1(sv.unknownT)} t on hand has no m³ factor`,'Set m³ per tonne for each stream in Setup so stored volume can be checked against the registration limit.',`go('setup')`);
   const soh=stockOnHand();S.streams.forEach(s=>{if((soh[s.id]||0)>1){const last=here(S.outbound).filter(o=>o.streamId===s.id).sort((a,b)=>b.ts-a.ts)[0];const firstIn=here(S.dockets).filter(d=>d.streamId===s.id).sort((a,b)=>a.ts-b.ts)[0];const age=last?daysSince(last.ts):firstIn?daysSince(firstIn.ts):0;
     if(age>=30)add('look','Stockpiles',`${s.name}: ${t1(soh[s.id])} t on hand and nothing out for ${age} days`,'Long-standing stockpiles add fire risk and take up volume. Book an outbound load or check the buyer.',`go('stock')`)}});
