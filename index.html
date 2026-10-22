@@ -1,0 +1,957 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RG Site Ops</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0E1114;--bg2:#14181C;--bg3:#1C2126;
+  --acc:#C2804F;--acc-soft:rgba(194,128,79,.14);--deep:#5E3A22;--mid:#8F603F;
+  --lbg:#F1F0EC;--lbg2:#E8E6E0;--lbg3:#DCD9D2;--card:#FFFFFF;
+  --ink:#0E1114;--muted:rgba(14,17,20,.66);--dim:rgba(14,17,20,.44);
+  --line:rgba(14,17,20,.12);--line2:rgba(14,17,20,.22);
+  --text:#EEF1F3;--tmuted:rgba(238,241,243,.68);--tline:rgba(238,241,243,.12);
+  --ok:#2F6B45;--warn:#8F603F;--bad:#8A2E22;
+  --display:"Archivo",-apple-system,"Segoe UI",sans-serif;
+  --body:"Inter",-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  --r:10px;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--lbg);color:var(--ink);font:15px/1.5 var(--body);-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:inherit}
+.app{display:grid;grid-template-columns:248px 1fr;min-height:100vh}
+/* sidebar */
+.side{background:var(--bg);color:var(--text);padding:22px 16px;display:flex;flex-direction:column;gap:18px;position:sticky;top:0;height:100vh;overflow-y:auto}
+.brand img{height:30px;display:block}
+.brand small{display:block;margin-top:8px;font:500 11px/1.2 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--acc)}
+.sitepick label{font:500 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--tmuted)}
+.sitepick select{width:100%;margin-top:6px;background:var(--bg3);border:1px solid var(--tline);border-radius:8px;padding:10px;color:var(--text)}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav button{all:unset;cursor:pointer;display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:8px;color:var(--tmuted);font-weight:500}
+.nav button:hover{background:var(--bg2);color:var(--text)}
+.nav button.on{background:var(--acc-soft);color:var(--text);box-shadow:inset 3px 0 0 var(--acc)}
+.nav .n{font:500 11px var(--mono);color:var(--acc);width:20px}
+.side .foot{margin-top:auto;font-size:12px;color:var(--tmuted);border-top:1px solid var(--tline);padding-top:14px}
+.side .foot b{color:var(--text);font-weight:600}
+/* main */
+main{padding:28px clamp(16px,3vw,40px) 80px;min-width:0}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+.eyebrow{font:500 11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--mid)}
+h1{font:800 clamp(26px,3.2vw,36px)/1.08 var(--display);margin:4px 0 0;letter-spacing:-.01em;text-wrap:balance}
+h2{font:700 18px/1.2 var(--display);margin:0 0 12px}
+.sub{color:var(--muted);margin:6px 0 0;max-width:62ch;text-wrap:pretty}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--line2);background:var(--card);border-radius:8px;padding:10px 16px;font-weight:600;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--ink)}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:var(--ink)}
+.btn.pri:hover{background:#b0703f}
+.btn.dark{background:var(--ink);border-color:var(--ink);color:var(--text)}
+.btn.sm{padding:6px 10px;font-size:13px}
+.btn.ghost{background:transparent}
+.btn.danger{color:var(--bad)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:20px}
+.grid{display:grid;gap:16px}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.kpi .l{font:500 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+.kpi .v{font:800 34px/1.05 var(--display);margin-top:8px;font-variant-numeric:tabular-nums}
+.kpi .v small{font:600 14px var(--body);color:var(--muted);margin-left:4px}
+.kpi .h{font-size:13px;color:var(--muted);margin-top:4px}
+.kpi.feature{background:var(--bg);color:var(--text);border-color:var(--bg)}
+.kpi.feature .l{color:var(--acc)}.kpi.feature .h,.kpi.feature .v small{color:var(--tmuted)}
+.mt{margin-top:16px}.mt2{margin-top:28px}
+/* tables */
+.tw{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{font:500 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--dim);text-align:left;padding:10px 10px;border-bottom:1px solid var(--line2);white-space:nowrap}
+td{padding:11px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td.mono{font-family:var(--mono);font-size:13px;white-space:nowrap}
+tr:hover td{background:#faf9f6}
+.tag{display:inline-block;font:500 11px var(--mono);letter-spacing:.04em;padding:3px 8px;border-radius:99px;background:var(--lbg2);white-space:nowrap}
+.tag.on{background:var(--acc-soft);color:var(--deep)}
+.tag.ok{background:rgba(47,107,69,.12);color:var(--ok)}
+.tag.res{background:rgba(138,46,34,.1);color:var(--bad)}
+.empty{text-align:center;padding:38px 20px;color:var(--muted)}
+.empty b{display:block;font:700 17px var(--display);color:var(--ink);margin-bottom:4px}
+/* forms */
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}
+.f label{display:block;font:500 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.f input,.f select,.f textarea{width:100%;padding:11px 12px;border:1px solid var(--line2);border-radius:8px;background:#fff}
+.f input:focus,.f select:focus,.f textarea:focus{outline:2px solid var(--acc);outline-offset:-1px;border-color:var(--acc)}
+.f.wide{grid-column:1/-1}
+.f .hint{font-size:12px;color:var(--dim);margin-top:4px}
+.calc{font:800 22px var(--display);padding:8px 0}
+/* bars */
+.bar{height:10px;background:var(--lbg2);border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--acc);border-radius:99px}
+.bar i.hi{background:var(--bad)}
+.sp{display:grid;grid-template-columns:minmax(120px,1.2fr) 2fr auto;gap:14px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.sp:last-child{border-bottom:0}
+.sp .nm{font-weight:600}
+.sp .q{font:600 14px var(--body);font-variant-numeric:tabular-nums;white-space:nowrap}
+/* banner, dialog, toast */
+.banner{background:var(--deep);color:var(--text);padding:10px 16px;border-radius:8px;margin-bottom:18px;display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;font-size:14px}
+dialog{border:0;border-radius:14px;padding:0;width:min(720px,calc(100vw - 32px));box-shadow:0 30px 80px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(14,17,20,.55)}
+.dh{padding:18px 22px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:12px}
+.dh h2{margin:0}
+.db{padding:22px;max-height:70vh;overflow-y:auto}
+.df{padding:16px 22px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--text);padding:12px 18px;border-radius:8px;opacity:0;transition:.25s;pointer-events:none;z-index:50;font-weight:500}
+.toast.show{opacity:1;transform:translateX(-50%)}
+.seg{display:inline-flex;border:1px solid var(--line2);border-radius:8px;overflow:hidden;background:#fff}
+.seg button{all:unset;cursor:pointer;padding:8px 14px;font-weight:500;font-size:14px}
+.seg button.on{background:var(--ink);color:var(--text)}
+.list-edit .item{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.list-edit .item:last-child{border-bottom:0}
+.list-edit .item input,.list-edit .item select{padding:8px 10px;border:1px solid var(--line2);border-radius:6px;background:#fff;min-width:0}
+.note{font-size:13px;color:var(--muted);background:var(--lbg2);border-radius:8px;padding:12px 14px}
+.mobilebar{display:none}
+.nav .ng{font:500 10px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:rgba(238,241,243,.38);padding:14px 12px 4px}
+.nav .ng:first-child{padding-top:0}
+.chart{width:100%;height:auto;display:block;overflow:visible}
+.chartwrap{overflow-x:auto;-webkit-overflow-scrolling:touch}.chartwrap .chart{min-width:560px}
+.chart .gl{stroke:var(--line);stroke-width:1}
+.chart .base{stroke:var(--line2);stroke-width:1}
+.chart .ax{font:11px var(--mono);fill:var(--dim)}
+.chart .b1{fill:var(--acc)}.chart .b2{fill:var(--ink)}
+.chart .hit:hover rect.hb{fill:rgba(194,128,79,.10)}
+.legend{display:flex;gap:16px;font-size:13px;color:var(--muted);margin:-4px 0 10px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.alert{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line)}
+.alert:last-child{border-bottom:0}
+.alert span.t{flex:1}
+.seg button.on{background:var(--ink);color:var(--text)}
+.big{font:800 clamp(30px,4vw,44px)/1 var(--display);font-variant-numeric:tabular-nums}
+.neg{color:var(--bad)}
+.kpi.sm .v{font-size:26px}
+.grid>*{min-width:0}
+@media (max-width:860px){.list-edit .item{flex-wrap:wrap}.list-edit .item input{flex:1 1 140px!important;width:auto!important}}
+@media (max-width:1100px){.g4{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:860px){
+  .app{grid-template-columns:1fr}
+  .side{display:none}
+  .mobilebar{display:flex;position:sticky;top:0;z-index:20;background:var(--bg);color:var(--text);padding:12px 16px;gap:10px;align-items:center;justify-content:space-between}
+  .mobilebar img{height:22px}
+  .mobilebar select{background:var(--bg3);color:var(--text);border:1px solid var(--tline);border-radius:8px;padding:8px;max-width:52vw}
+  .mnav{display:flex;overflow-x:auto;gap:6px;padding:10px 16px;background:var(--bg2);position:sticky;top:50px;z-index:19;scrollbar-width:none}
+  .mnav button{all:unset;cursor:pointer;color:var(--tmuted);padding:8px 12px;border-radius:99px;white-space:nowrap;font-size:14px;font-weight:500}
+  .mnav button.on{background:var(--acc);color:var(--ink)}
+  main{padding:20px 16px 80px}
+  .g2,.g3{grid-template-columns:1fr}
+  .kpi .v{font-size:28px}
+  .sp{grid-template-columns:1fr auto}.sp .bar{grid-column:1/-1;grid-row:2}
+}
+@media (min-width:861px){.mnav{display:none}}
+@media print{.side,.mobilebar,.mnav,.btn,.banner{display:none!important}.app{display:block}.card{border-color:#ccc}}
+.login{position:fixed;inset:0;z-index:60;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:24px}
+.login[hidden]{display:none}
+.login .box{width:min(400px,100%);background:var(--bg2);border:1px solid var(--tline);border-radius:14px;padding:30px 26px;color:var(--text)}
+.login img{height:30px;display:block}
+.login small{display:block;margin:8px 0 22px;font:500 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--acc)}
+.login h1{font-size:24px;margin:0 0 6px}
+.login p{color:var(--tmuted);margin:0 0 20px;font-size:14px}
+.login label{display:block;font:500 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--tmuted);margin:14px 0 6px}
+.login input{width:100%;padding:12px;border-radius:8px;border:1px solid var(--tline);background:var(--bg3);color:var(--text)}
+.login input:focus{outline:2px solid var(--acc);outline-offset:-1px}
+.login .btn{width:100%;margin-top:22px;padding:13px}
+.login .err{color:#e8a27a;font-size:14px;margin-top:14px;min-height:20px}
+.login .help{font-size:13px;color:var(--tmuted);margin-top:18px;border-top:1px solid var(--tline);padding-top:14px}
+.foot a{color:var(--acc);cursor:pointer;text-decoration:underline}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+</head>
+<body>
+<div class="mobilebar"><img src="https://recycle.net.au/img/recycle-logo.svg" alt="Recycle Group"><select id="siteM" aria-label="Site"></select></div>
+<nav class="mnav" id="mnav"></nav>
+<div class="app">
+  <aside class="side">
+    <div class="brand"><img src="https://recycle.net.au/img/recycle-logo.svg" alt="Recycle Group"><small>Site operations</small></div>
+    <div class="sitepick"><label for="site">Site</label><select id="site"></select></div>
+    <div class="nav" id="nav"></div>
+    <div class="foot"><b id="clock"></b><br><span id="saveinfo">Connecting…</span><br><span id="who"></span> · <a onclick="signOut()">Sign out</a></div>
+  </aside>
+  <main id="main"></main>
+</div>
+<dialog id="dlg"><form method="dialog" id="dlgform"><div class="dh"><h2 id="dlgt"></h2><button class="btn sm ghost" value="cancel" formnovalidate>Close</button></div><div class="db" id="dlgb"></div><div class="df" id="dlgf"></div></form></dialog>
+<div class="toast" id="toast"></div>
+<div class="login" id="login" hidden><form class="box" id="loginform">
+  <img src="https://recycle.net.au/img/recycle-logo.svg" alt="Recycle Group"><small>Site operations</small>
+  <h1>Staff sign in</h1><p>Use the email and password your manager set up for you.</p>
+  <label for="lemail">Email</label><input id="lemail" type="email" autocomplete="username" required>
+  <label for="lpass">Password</label><input id="lpass" type="password" autocomplete="current-password" required>
+  <button class="btn pri" type="submit">Sign in</button>
+  <div class="err" id="lerr"></div>
+  <div class="help">No login yet, or forgotten your password? Ask the site manager to set one up for you.</div>
+</form></div>
+
+<script>
+/* ---------- database (Supabase: rg-site-ops) ---------- */
+const SB_URL='https://mkdkuqpluclkvmudsxqo.supabase.co';
+const SB_KEY='sb_publishable_XCs1pS6ggpHWMZrtppJ2fQ_1EsPOJi-'; // publishable key: safe in the browser, tables are locked to signed-in staff
+const sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
+const SITEKEY='rg-site-ops-site';
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const MAP={
+ sites:{t:'sites',f:{id:'id',name:'name',address:'address',tankL:'fuel_tank_l'}},
+ streams:{t:'streams',f:{id:'id',name:'name',group:'grp',path:'path',cap:'cap',fee:'fee',sort:'sort',rate:'rate',rateUnit:'rate_unit'}},
+ accounts:{t:'accounts',f:{id:'id',name:'name',type:'type'}},
+ staff:{t:'staff',f:{id:'id',name:'name'}},
+ dests:{t:'dests',f:{id:'id',name:'name'}},
+ dockets:{t:'dockets',f:{id:'id',siteId:'site_id',no:'no',ts:'ts',atype:'atype',account:'account',rego:'rego',veh:'veh',streamId:'stream_id',gross:'gross',tare:'tare',vol:'vol',fee:'fee',pay:'pay',by:'by_name',notes:'notes',status:'status',items:'items'}},
+ outbound:{t:'outbound',f:{id:'id',siteId:'site_id',ts:'ts',streamId:'stream_id',destId:'dest_id',path:'path',tonnes:'tonnes',ref:'ref',notes:'notes',revenue:'revenue',cost:'cost'}},
+ adjust:{t:'adjust',f:{id:'id',siteId:'site_id',ts:'ts',streamId:'stream_id',tonnes:'tonnes',reason:'reason',by:'by_name'}},
+ log:{t:'site_log',f:{id:'id',siteId:'site_id',ts:'ts',type:'type',text:'text',by:'by_name'}},
+ assets:{t:'assets',f:{id:'id',siteId:'site_id',name:'name',type:'type',ident:'ident',fuel:'fuel_type',meterUnit:'meter_unit',meter:'meter',serviceEvery:'service_every',lastService:'last_service',active:'active',notes:'notes'}},
+ fuel:{t:'fuel',f:{id:'id',siteId:'site_id',ts:'ts',kind:'kind',assetId:'asset_id',litres:'litres',price:'price_l',total:'total',fuelType:'fuel_type',supplier:'supplier',ref:'ref',meter:'meter',by:'by_name',notes:'notes'}},
+ maint:{t:'maintenance',f:{id:'id',siteId:'site_id',ts:'ts',assetId:'asset_id',kind:'kind',status:'status',meter:'meter',downtime:'downtime',parts:'parts_cost',labourCost:'labour_cost',vendor:'vendor',by:'by_name',notes:'notes'}},
+ costs:{t:'costs',f:{id:'id',siteId:'site_id',ts:'ts',category:'category',description:'description',supplier:'supplier',amount:'amount',ref:'ref',by:'by_name'}},
+ labour:{t:'labour',f:{id:'id',siteId:'site_id',ts:'ts',staff:'staff_name',role:'role',hours:'hours',rate:'rate',notes:'notes'}},
+ access:{t:'staff_access',f:{id:'id',email:'email',addedBy:'added_by'}}
+};
+const ORDER=['access','sites','streams','accounts','staff','dests','assets','dockets','outbound','adjust','log','fuel','maint','costs','labour']; // parents before children
+const NUMF=['gross','tare','vol','tonnes','sort','tankL','rate','items','revenue','cost','meter','serviceEvery','lastService','litres','price','total','downtime','parts','labourCost','amount','hours'];
+function toDb(col,o){const r={};for(const [k,c] of Object.entries(MAP[col].f)){let v=o[k];
+  if(k==='ts')v=v==null?null:new Date(v).toISOString();
+  else if(k==='active')v=v!==false;
+  else if(v===''||v===undefined)v=null;
+  else if(NUMF.includes(k)||(k==='cap')||(k==='fee'&&col!=='streams'))v=Number(v);
+  r[c]=v}return r}
+function fromDb(col,r){const o={};for(const [k,c] of Object.entries(MAP[col].f)){let v=r[c];
+  if(k==='ts')v=new Date(v).getTime();
+  else if(col==='streams'&&(k==='cap'||k==='fee'))v=v==null?'':String(v);
+  else if(NUMF.includes(k)||k==='fee')v=v==null?null:Number(v);
+  else if(v==null)v='';
+  o[k]=v}return o}
+function fresh(){const o={site:null,user:null};ORDER.forEach(c=>o[c]=[]);return o}
+let S=fresh();
+try{S.site=localStorage.getItem(SITEKEY)}catch(e){}
+let snap={},chain=Promise.resolve(),retryT=null,loaded=false;
+function setSync(t){const el=$('#saveinfo');if(el)el.textContent=t}
+function diff(){const out=[];for(const col of ORDER){const prev=snap[col]||new Map();const cur=new Map(S[col].map(o=>[o.id,o]));
+  const ch=[];for(const [id,o] of cur){const j=JSON.stringify(toDb(col,o));if(prev.get(id)!==j)ch.push([id,j])}
+  const gone=[...prev.keys()].filter(id=>!cur.has(id));if(ch.length||gone.length)out.push({col,ch,gone})}return out}
+function save(){try{localStorage.setItem(SITEKEY,S.site||'')}catch(e){}if(!loaded)return chain;chain=chain.then(sync);return chain}
+async function sync(){
+  const d=diff();if(!d.length)return;setSync('Saving…');
+  try{
+    for(const x of d){if(!x.ch.length)continue;const {error}=await sb.from(MAP[x.col].t).upsert(x.ch.map(([id,j])=>({...JSON.parse(j),updated_at:new Date().toISOString()})));if(error)throw error;
+      const m=snap[x.col]||(snap[x.col]=new Map());x.ch.forEach(([id,j])=>m.set(id,j))}
+    for(const x of d.slice().reverse()){if(!x.gone.length)continue;const {error}=await sb.from(MAP[x.col].t).delete().in('id',x.gone);if(error)throw error;x.gone.forEach(id=>snap[x.col].delete(id))}
+    setSync('Saved · '+tm(new Date()));clearTimeout(retryT);
+  }catch(e){console.error(e);setSync('Not saved yet — retrying');toast('Could not save — check the connection. It will retry.');clearTimeout(retryT);retryT=setTimeout(save,15000)}
+}
+async function fetchAll(table){let out=[],from=0;for(;;){const {data,error}=await sb.from(table).select('*').order('id').range(from,from+999);if(error)throw error;out=out.concat(data);if(data.length<1000)break;from+=1000}return out}
+async function load(){
+  const res=await Promise.all(ORDER.map(c=>fetchAll(MAP[c].t)));
+  ORDER.forEach((c,i)=>{S[c]=res[i].map(r=>fromDb(c,r));snap[c]=new Map(S[c].map(o=>[o.id,JSON.stringify(toDb(c,o))]))});
+  S.streams.sort((a,b)=>(a.sort||0)-(b.sort||0));
+  if(!S.sites.find(x=>x.id===S.site))S.site=S.sites[0]?.id||null;
+  loaded=true;setSync('Up to date · '+tm(new Date()));
+}
+function addStaff(name){if(name&&!S.staff.find(a=>a.name.toLowerCase()===name.toLowerCase()))S.staff.push({id:uid(),name})}
+async function refresh(){
+  if(!loaded||!S.user||diff().length||$('#dlg').open)return;
+  const a=document.activeElement;if(a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName))return;
+  try{await load();render()}catch(e){setSync('Offline — showing last loaded data')}
+}
+function renderNavEmpty(){$('#nav').innerHTML='';$('#mnav').innerHTML='';$('#site').innerHTML='';$('#siteM').innerHTML=''}
+function showLogin(){$('#login').hidden=false;setTimeout(()=>$('#lemail').focus(),50)}
+async function start(session){
+  S.user=session.user.email;$('#who').textContent=S.user;$('#login').hidden=true;setSync('Loading…');
+  try{await load();if(!S.sites.length&&!S.access.length){$('#main').innerHTML=`<div class="empty" style="padding:80px 20px"><b>You're signed in, but not on the approved staff list yet</b>Ask a manager to add ${esc(S.user)} under Setup → Who can sign in, then refresh this page.<div class="mt"><button class="btn" onclick="signOut()">Sign out</button></div></div>`;renderNavEmpty();return}render()}catch(e){console.error(e);$('#main').innerHTML='<div class="empty"><b>Could not load the site data</b>Check your connection and refresh the page.</div>'}
+}
+async function signOut(){await sb.auth.signOut();loaded=false;S=Object.assign(fresh(),{site:S.site});snap={};$('#main').innerHTML='';showLogin()}
+document.getElementById('loginform').addEventListener('submit',async e=>{e.preventDefault();$('#lerr').textContent='';
+  const btn=e.target.querySelector('button');btn.disabled=true;btn.textContent='Signing in…';
+  const {data,error}=await sb.auth.signInWithPassword({email:$('#lemail').value.trim(),password:$('#lpass').value});
+  btn.disabled=false;btn.textContent='Sign in';
+  if(error){$('#lerr').textContent=error.message==='Invalid login credentials'?'That email and password don\'t match. Try again or ask the site manager.':error.message;return}
+  $('#lpass').value='';start(data.session);
+});
+
+/* ---------- helpers ---------- */
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const dkey=d=>{d=new Date(d);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const tm=d=>{d=new Date(d);return pad(d.getHours())+':'+pad(d.getMinutes())};
+const dt=d=>new Date(d).toLocaleDateString('en-AU',{day:'numeric',month:'short'});
+const t1=n=>(Math.round(n*100)/100).toLocaleString('en-AU',{minimumFractionDigits:2,maximumFractionDigits:2});
+const money=n=>n===''||n==null||isNaN(n)?'—':'$'+Number(n).toLocaleString('en-AU',{minimumFractionDigits:2,maximumFractionDigits:2});
+const num=v=>v===''||v==null?null:Number(v);
+const stream=id=>S.streams.find(s=>s.id===id)||{name:'(removed stream)',path:'recycle'};
+const dest=id=>S.dests.find(s=>s.id===id)||{name:'—'};
+const here=a=>a.filter(x=>x.siteId===S.site);
+const netT=d=>(num(d.gross)!=null&&num(d.tare)!=null)?Math.max(0,(d.gross-d.tare))/1000:(num(d.netKg)!=null?d.netKg/1000:0);
+const PATH={recycle:'Recycled',reuse:'Reused',export:'Exported as commodity',sort:'Sort on floor',residual:'Residual to landfill'};
+const OUTPATH={recycle:'Recycled',reuse:'Reused / donated',export:'Exported as commodity',residual:'Residual to landfill'};
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),2200)}
+function csv(name,rows){
+  const s=rows.map(r=>r.map(c=>{c=String(c??'');return /[",\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c}).join(',')).join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([s],{type:'text/csv'}));a.download=name;a.click();
+}
+function inRange(ts,from,to){const k=dkey(ts);return k>=from&&k<=to}
+
+/* ---------- nav ---------- */
+const NAV=[['Operations',[['today','Today'],['gate','Gate & weighbridge'],['stock','Stockpiles'],['out','Outbound']]],
+ ['Plant & fuel',[['fuel','Fuel'],['plant','Plant & fleet']]],
+ ['Money',[['costs','Costs & labour'],['money','Financials']]],
+ ['Reporting',[['report','Diversion report'],['log','Site log']]],
+ ['Admin',[['setup','Setup']]]];
+const VIEWS=NAV.flatMap(g=>g[1]);
+let view=(location.hash||'#today').slice(1);if(!VIEWS.find(v=>v[0]===view))view='today';
+function go(v){view=v;history.replaceState(null,'','#'+v);render();window.scrollTo(0,0)}
+function renderNav(){
+  let n=0;$('#nav').innerHTML=NAV.map(([g,items])=>`<div class="ng">${g}</div>`+items.map(([k,l])=>`<button class="${view===k?'on':''}" onclick="go('${k}')"><span class="n">${pad(++n)}</span>${l}</button>`).join('')).join('');
+  $('#mnav').innerHTML=VIEWS.map(([k,l])=>`<button class="${view===k?'on':''}" onclick="go('${k}')">${l}</button>`).join('');
+  const opts=S.sites.map(s=>`<option value="${s.id}" ${s.id===S.site?'selected':''}>${esc(s.name)}</option>`).join('');
+  $('#site').innerHTML=opts;$('#siteM').innerHTML=opts;
+}
+['#site','#siteM'].forEach(id=>document.addEventListener('change',e=>{if(e.target.matches(id)){S.site=e.target.value;save();render()}}));
+
+function head(eyebrow,title,sub,actions=''){
+  const site=S.sites.find(s=>s.id===S.site);
+  return `<div class="top"><div><div class="eyebrow">${esc(eyebrow)} · ${esc(site?site.name:'')}</div><h1>${title}</h1>${sub?`<p class="sub">${sub}</p>`:''}</div><div class="row">${actions}</div></div>`;
+}
+
+/* ---------- calculations ---------- */
+function stockOnHand(){
+  const m={};S.streams.forEach(s=>m[s.id]=0);
+  here(S.dockets).forEach(d=>{if(m[d.streamId]!=null)m[d.streamId]+=netT(d)});
+  here(S.outbound).forEach(o=>{if(m[o.streamId]!=null)m[o.streamId]-=Number(o.tonnes||0)});
+  here(S.adjust).forEach(a=>{if(m[a.streamId]!=null)m[a.streamId]+=Number(a.tonnes||0)});
+  return m;
+}
+function periodStats(from,to){
+  const ds=here(S.dockets).filter(d=>inRange(d.ts,from,to));
+  const os=here(S.outbound).filter(o=>inRange(o.ts,from,to));
+  const received=ds.reduce((a,d)=>a+netT(d),0);
+  const recovered=os.filter(o=>o.path!=='residual').reduce((a,o)=>a+Number(o.tonnes||0),0);
+  const residual=os.filter(o=>o.path==='residual').reduce((a,o)=>a+Number(o.tonnes||0),0);
+  const fees=ds.reduce((a,d)=>a+(num(d.fee)||0),0);
+  return {ds,os,received,recovered,residual,fees,div:received>0?recovered/received:null};
+}
+
+/* ---------- views ---------- */
+function vToday(){
+  const k=dkey(new Date());
+  const today=periodStats(k,k);
+  const mStart=k.slice(0,8)+'01';const mtd=periodStats(mStart,k);
+  const onsite=here(S.dockets).filter(d=>d.status==='onsite');
+  const soh=stockOnHand();
+  const top=S.streams.filter(s=>soh[s.id]>0.0001).sort((a,b)=>soh[b.id]-soh[a.id]).slice(0,8);
+  const recent=here(S.dockets).slice().sort((a,b)=>b.ts-a.ts).slice(0,8);
+  const lastLog=here(S.log).slice().sort((a,b)=>b.ts-a.ts).slice(0,5);
+  const al=alerts(),mm=money2(mStart,k);
+  return head('Today',new Date().toLocaleDateString('en-AU',{weekday:'long',day:'numeric',month:'long'}),'',
+    `<button class="btn" onclick="logDlg()">Add log entry</button><button class="btn pri" onclick="docketDlg()">New gate docket</button>`)+
+  `<div class="grid g4">
+    <div class="card kpi"><div class="l">Loads in today</div><div class="v">${today.ds.length}</div><div class="h">${onsite.length} vehicle${onsite.length===1?'':'s'} still on site</div></div>
+    <div class="card kpi"><div class="l">Tonnes in today</div><div class="v">${t1(today.received)}<small>t</small></div><div class="h">From weighbridge net weights</div></div>
+    <div class="card kpi"><div class="l">Tonnes out today</div><div class="v">${t1(today.os.reduce((a,o)=>a+Number(o.tonnes||0),0))}<small>t</small></div><div class="h">${today.os.length} outbound load${today.os.length===1?'':'s'}</div></div>
+    <div class="card kpi feature"><div class="l">Diversion, month to date</div><div class="v">${mtd.div==null?'—':Math.round(mtd.div*100)+'<small>%</small>'}</div><div class="h">Recovered ÷ received, ${t1(mtd.received)} t received</div></div>
+  </div>
+  <div class="grid g3 mt">
+    <div class="card kpi sm"><div class="l">Net result, month to date</div><div class="v ${mm.net<0?'neg':''}">${m0(mm.net)}</div><div class="h">${m0(mm.revenue)} revenue · ${m0(mm.costs)} costs</div></div>
+    <div class="card kpi sm"><div class="l">Fuel, month to date</div><div class="v">${m0(mm.f.spend)}</div><div class="h">${Math.round(mm.f.litres).toLocaleString('en-AU')} L${mtd.received?' · '+(mm.f.litres/mtd.received).toFixed(2)+' L per tonne':''}</div></div>
+    <div class="card kpi sm"><div class="l">Cost per tonne, month to date</div><div class="v">${mtd.received?m0(mm.costs/mtd.received):'—'}</div><div class="h">All logged costs ÷ tonnes received</div></div>
+  </div>
+  ${al.length?`<div class="card mt"><h2>Needs attention</h2>${al.map(([k,t,a])=>`<div class="alert"><span class="tag ${k}">${k==='res'?'Act now':'Soon'}</span><span class="t">${esc(t)}</span><button class="btn sm" onclick="${a}">Open</button></div>`).join('')}</div>`:''}
+  ${onsite.length?`<div class="card mt"><h2>On site now · awaiting weigh-out</h2><div class="tw"><table><thead><tr><th>Docket</th><th>In</th><th>Customer</th><th>Rego</th><th>Stream</th><th class="num">Gross kg</th><th></th></tr></thead><tbody>
+   ${onsite.map(d=>`<tr><td class="mono">${esc(d.no)}</td><td class="mono">${tm(d.ts)}</td><td>${esc(d.account||'Public')}</td><td class="mono">${esc(d.rego)}</td><td>${esc(stream(d.streamId).name)}</td><td class="num">${d.gross??'—'}</td><td class="num"><button class="btn sm pri" onclick="docketDlg('${d.id}')">Weigh out</button></td></tr>`).join('')}
+  </tbody></table></div></div>`:''}
+  <div class="grid g2 mt">
+    <div class="card"><div class="row" style="justify-content:space-between"><h2>Stockpiles on hand</h2><button class="btn sm ghost" onclick="go('stock')">All streams</button></div>
+      ${top.length?top.map(s=>stockRow(s,soh[s.id])).join(''):`<div class="empty"><b>Nothing on hand yet</b>Stock builds as gate dockets come in and goes down as outbound loads leave.</div>`}
+    </div>
+    <div class="card"><div class="row" style="justify-content:space-between"><h2>Latest dockets</h2><button class="btn sm ghost" onclick="go('gate')">All dockets</button></div>
+      ${recent.length?`<div class="tw"><table><tbody>${recent.map(d=>`<tr onclick="docketDlg('${d.id}')" style="cursor:pointer"><td class="mono">${tm(d.ts)}</td><td>${esc(d.account||'Public')}<br><span style="color:var(--dim);font-size:13px">${esc(stream(d.streamId).name)}</span></td><td class="num">${d.status==='onsite'?'<span class="tag on">On site</span>':(!netT(d)&&d.items?d.items+' items':!netT(d)&&d.vol?d.vol+' m³':t1(netT(d))+' t')}</td></tr>`).join('')}</tbody></table></div>`:`<div class="empty"><b>No dockets yet</b>Log the first load at the gate.<div class="mt"><button class="btn pri" onclick="docketDlg()">New gate docket</button></div></div>`}
+    </div>
+  </div>
+  <div class="card mt"><div class="row" style="justify-content:space-between"><h2>Site log</h2><button class="btn sm ghost" onclick="go('log')">Full log</button></div>
+    ${lastLog.length?lastLog.map(logRow).join(''):`<div class="empty" style="padding:20px"><b>No entries today</b>Opening checks, plant issues, visitors and anything the next shift should know.</div>`}
+  </div>
+  ${!S.dockets.length?`<div class="note mt2">First time in? Set up your streams, customers, staff and destinations in <a href="#setup" onclick="go('setup');return false">Setup</a>, then log the first load at the gate.</div>`:''}`;
+}
+function stockRow(s,q){
+  const cap=num(s.cap);const pct=cap?Math.min(100,q/cap*100):null;
+  return `<div class="sp"><div><div class="nm">${esc(s.name)}</div><div style="font-size:12px;color:var(--dim)">${esc(PATH[s.path]||'')}</div></div>
+  <div class="bar" title="${cap?Math.round(pct)+'% of '+cap+' t capacity':'No capacity set'}"><i class="${pct>85?'hi':''}" style="width:${cap?pct:Math.min(100,q*4)}%;${cap?'':'opacity:.45'}"></i></div>
+  <div class="q">${t1(q)} t${cap?` <span style="color:var(--dim);font-weight:500">/ ${cap}</span>`:''}</div></div>`;
+}
+
+function vGate(){
+  const st=gateFilter;
+  let ds=here(S.dockets).filter(d=>inRange(d.ts,st.from,st.to));
+  if(st.q){const q=st.q.toLowerCase();ds=ds.filter(d=>[d.no,d.account,d.rego,stream(d.streamId).name,d.notes].join(' ').toLowerCase().includes(q))}
+  ds.sort((a,b)=>b.ts-a.ts);
+  const tot=ds.reduce((a,d)=>a+netT(d),0),fees=ds.reduce((a,d)=>a+(num(d.fee)||0),0);
+  return head('Gate & weighbridge','Gate dockets','Every load in: who brought it, what it was and what it weighed. Weigh in on arrival, weigh out on exit, and the net weight is calculated.',
+   `<button class="btn" onclick="exportDockets()">Export CSV</button><button class="btn pri" onclick="docketDlg()">New gate docket</button>`)+
+  `<div class="card"><div class="row" style="margin-bottom:14px">
+    <div class="f" style="flex:1;min-width:180px"><label>Search</label><input value="${esc(st.q)}" placeholder="Docket, customer, rego, stream" oninput="gateFilter.q=this.value;clearTimeout(window._g);window._g=setTimeout(render,250)"></div>
+    <div class="f"><label>From</label><input type="date" value="${st.from}" onchange="gateFilter.from=this.value;render()"></div>
+    <div class="f"><label>To</label><input type="date" value="${st.to}" onchange="gateFilter.to=this.value;render()"></div>
+  </div>
+  <div class="row" style="gap:22px;margin-bottom:6px;font-size:14px;color:var(--muted)"><span><b style="color:var(--ink)">${ds.length}</b> loads</span><span><b style="color:var(--ink)">${t1(tot)} t</b> net</span><span><b style="color:var(--ink)">${money(fees)}</b> gate fees recorded</span></div>
+  ${ds.length?`<div class="tw"><table><thead><tr><th>Docket</th><th>Date</th><th>Customer</th><th>Rego</th><th>Stream</th><th class="num">Gross kg</th><th class="num">Tare kg</th><th class="num">Net t</th><th class="num">Fee</th><th>Status</th></tr></thead><tbody>
+  ${ds.map(d=>`<tr onclick="docketDlg('${d.id}')" style="cursor:pointer"><td class="mono">${esc(d.no)}</td><td class="mono">${dt(d.ts)} ${tm(d.ts)}</td><td>${esc(d.account||'Public')}<br><span style="font-size:12px;color:var(--dim)">${esc(d.atype||'')}</span></td><td class="mono">${esc(d.rego)}</td><td>${esc(stream(d.streamId).name)}${d.vol?`<br><span style="font-size:12px;color:var(--dim)">${d.vol} m³</span>`:''}</td><td class="num">${d.gross??'—'}</td><td class="num">${d.tare??'—'}</td><td class="num">${d.status==='onsite'?'—':t1(netT(d))}</td><td class="num">${money(d.fee)}</td><td>${d.status==='onsite'?'<span class="tag on">On site</span>':'<span class="tag ok">Complete</span>'}</td></tr>`).join('')}
+  </tbody></table></div>`:`<div class="empty"><b>No dockets in this period</b>Change the dates or log a new load.</div>`}</div>`;
+}
+const today0=dkey(new Date());
+let gateFilter={q:'',from:today0.slice(0,8)+'01',to:today0};
+let outFilter={from:today0.slice(0,8)+'01',to:today0};
+
+function nextDocketNo(){
+  const k=dkey(new Date()).replace(/-/g,'').slice(2);
+  const n=S.dockets.filter(d=>d.no&&d.no.includes(k)).length+1;
+  return 'RG-'+k+'-'+String(n).padStart(3,'0');
+}
+function opts(list,sel,blank){return (blank?`<option value="">${blank}</option>`:'')+list.map(o=>`<option value="${esc(o.id??o)}" ${String(o.id??o)===String(sel)?'selected':''}>${esc(o.name??o)}</option>`).join('')}
+function docketDlg(id){
+  const d=id?S.dockets.find(x=>x.id===id):{ts:Date.now(),no:nextDocketNo(),atype:'Public',status:'onsite'};
+  const acc=S.accounts.map(a=>a.name);
+  openDlg(id?'Docket '+d.no:'New gate docket',`
+  <div class="form">
+    <div class="f"><label>Docket no.</label><input name="no" value="${esc(d.no)}" required></div>
+    <div class="f"><label>Date & time in</label><input name="ts" type="datetime-local" value="${dkey(d.ts)}T${tm(d.ts)}" required></div>
+    <div class="f"><label>Customer type</label><select name="atype">${opts(['Public','Trade account','Council','Group business','Other'],d.atype)}</select></div>
+    <div class="f"><label>Customer / account</label><input name="account" list="acclist" value="${esc(d.account)}" placeholder="Leave blank for public"><datalist id="acclist">${acc.map(a=>`<option value="${esc(a)}">`).join('')}</datalist></div>
+    <div class="f"><label>Vehicle rego</label><input name="rego" value="${esc(d.rego)}" style="text-transform:uppercase"></div>
+    <div class="f"><label>Vehicle</label><select name="veh">${opts(['Car','Ute','Car + trailer','Van','Tipper','Truck','Hook-lift / skip','Semi / B-double','Other'],d.veh||'Ute')}</select></div>
+    <div class="f wide"><label>Material stream</label><select name="streamId" required onchange="feeCalc()">${opts(S.streams,d.streamId,'Choose a stream')}</select></div>
+    <div class="f"><label>Gross (weigh in) kg</label><input name="gross" type="number" inputmode="numeric" min="0" step="1" value="${d.gross??''}" oninput="calcNet()"></div>
+    <div class="f"><label>Tare (weigh out) kg</label><input name="tare" type="number" inputmode="numeric" min="0" step="1" value="${d.tare??''}" oninput="calcNet()"><div class="hint">Leave blank while the vehicle is still on site</div></div>
+    <div class="f"><label>Net</label><div class="calc" id="netout">—</div></div>
+    <div class="f"><label>Volume m³ (optional)</label><input name="vol" type="number" step="0.1" min="0" value="${d.vol??''}" oninput="feeCalc()"></div>
+    <div class="f"><label>Items (optional)</label><input name="items" type="number" step="1" min="0" value="${d.items??''}" oninput="feeCalc()" placeholder="e.g. mattresses, tyres"></div>
+    <div class="f"><label>Gate fee $ (inc GST, as charged)</label><input name="fee" type="number" step="0.01" min="0" value="${d.fee??''}" ${d.fee!=null?'data-touched="1"':''} oninput="this.dataset.touched=1"><div class="hint" id="feehint"></div></div>
+    <div class="f"><label>Payment</label><select name="pay">${opts(['Card','Cash','On account','Free stream','No charge'],d.pay||'Card')}</select></div>
+    <div class="f"><label>Gate staff</label><input name="by" list="stafflist" value="${esc(d.by)}"><datalist id="stafflist">${S.staff.map(a=>`<option value="${esc(a.name)}">`).join('')}</datalist></div>
+    <div class="f wide"><label>Notes</label><textarea name="notes" rows="2" placeholder="Contamination, items rejected, anything the floor should know">${esc(d.notes)}</textarea></div>
+  </div>
+  <div class="note mt">Asbestos, prescribed waste and hazardous chemicals are not accepted. Turn the load away and note it here.</div>`,
+  (id?`<button class="btn danger ghost" type="button" onclick="delItem('dockets','${id}')">Delete</button>`:'')+`<button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn pri" value="ok">${id?'Save docket':'Save docket'}</button>`,
+  f=>{
+    const o=id?d:{id:uid(),siteId:S.site};
+    o.no=f.no;o.ts=new Date(f.ts).getTime();o.atype=f.atype;o.account=f.account.trim();o.rego=f.rego.toUpperCase().trim();o.veh=f.veh;o.streamId=f.streamId;
+    o.gross=num(f.gross);o.tare=num(f.tare);o.vol=num(f.vol);o.items=num(f.items);o.fee=num(f.fee);o.pay=f.pay;o.by=f.by.trim();o.notes=f.notes.trim();
+    o.status=(o.gross!=null&&o.tare==null)?'onsite':'complete';
+    if(o.gross!=null&&o.tare!=null&&o.tare>o.gross){toast('Tare is heavier than gross — check the weights');return false}
+    if(o.account&&!S.accounts.find(a=>a.name===o.account))S.accounts.push({id:uid(),name:o.account,type:o.atype});
+    addStaff(o.by);
+    if(!id)S.dockets.push(o);
+    save();toast(o.status==='onsite'?'Weighed in — '+o.no:'Docket saved — '+o.no);render();
+  });
+  calcNet();
+}
+function calcNet(){const f=$('#dlgform');if(!f.gross)return;const g=num(f.gross.value),t=num(f.tare.value);$('#netout').textContent=(g!=null&&t!=null)?t1(Math.max(0,g-t)/1000)+' t':(g!=null?'Awaiting weigh-out':'—');feeCalc()}
+const RATEU={t:'per tonne',m3:'per m³',item:'per item',load:'per load',free:'free stream'};
+function feeCalc(){const f=$('#dlgform');if(!f||!f.fee||!f.streamId)return;const h=$('#feehint');const s=S.streams.find(x=>x.id===f.streamId.value);
+  if(!s){h.textContent='';return}
+  if(s.rateUnit!=='free'&&(num(s.rate)==null||!s.rateUnit)){h.textContent='No price set for this stream in Setup — enter the fee';return}
+  const r=num(s.rate)||0,g=num(f.gross.value),t=num(f.tare.value);let q=null;
+  if(s.rateUnit==='t')q=(g!=null&&t!=null)?Math.max(0,g-t)/1000:null;
+  else if(s.rateUnit==='m3')q=num(f.vol.value);else if(s.rateUnit==='item')q=num(f.items.value);else if(s.rateUnit==='load')q=1;else if(s.rateUnit==='free')q=0;
+  h.textContent=s.rateUnit==='free'?'Free stream — no charge':`Price list: $${r.toFixed(2)} ${RATEU[s.rateUnit]}`+(q==null?(s.rateUnit==='t'?' · fills in at weigh-out':' · enter the quantity'):'');
+  if(q!=null&&!f.fee.dataset.touched){f.fee.value=(r*q).toFixed(2);if(s.rateUnit==='free')f.pay.value='Free stream'}}
+
+function vStock(){
+  const soh=stockOnHand();
+  const groups=[...new Set(S.streams.map(s=>s.group))];
+  const total=Object.values(soh).reduce((a,b)=>a+Math.max(0,b),0);
+  return head('Stockpiles','What is on the floor','Calculated from net tonnes in, less tonnes out, plus any adjustments you record. Use an adjustment when a mixed load is sorted into streams or after a stocktake.',
+   `<button class="btn pri" onclick="adjDlg()">Record adjustment</button>`)+
+  `<div class="grid g3"><div class="card kpi feature"><div class="l">Total on hand</div><div class="v">${t1(total)}<small>t</small></div><div class="h">Across ${S.streams.filter(s=>soh[s.id]>0.0001).length} streams</div></div>
+   <div class="card kpi"><div class="l">Over 85% of capacity</div><div class="v">${S.streams.filter(s=>num(s.cap)&&soh[s.id]/s.cap>.85).length}</div><div class="h">Set capacities in Setup</div></div>
+   <div class="card kpi"><div class="l">Adjustments recorded</div><div class="v">${here(S.adjust).length}</div><div class="h">Sorts and stocktakes</div></div></div>
+  ${groups.map(g=>`<div class="card mt"><h2>${esc(g)}</h2>${S.streams.filter(s=>s.group===g).map(s=>stockRow(s,soh[s.id])).join('')}</div>`).join('')}
+  ${here(S.adjust).length?`<div class="card mt"><h2>Adjustment history</h2><div class="tw"><table><thead><tr><th>Date</th><th>Stream</th><th class="num">Tonnes</th><th>Reason</th><th>By</th><th></th></tr></thead><tbody>${here(S.adjust).slice().sort((a,b)=>b.ts-a.ts).map(a=>`<tr><td class="mono">${dt(a.ts)}</td><td>${esc(stream(a.streamId).name)}</td><td class="num">${a.tonnes>0?'+':''}${t1(a.tonnes)}</td><td>${esc(a.reason)}</td><td>${esc(a.by)}</td><td class="num"><button class="btn sm ghost danger" onclick="delItem('adjust','${a.id}',true)">Remove</button></td></tr>`).join('')}</tbody></table></div></div>`:''}`;
+}
+function adjDlg(){
+  openDlg('Stock adjustment',`<div class="form">
+   <div class="f"><label>Type</label><select name="kind" onchange="document.getElementById('sortrow').style.display=this.value==='sort'?'':'none'"><option value="sort">Sort a mixed load into a stream</option><option value="adj">Stocktake correction</option></select></div>
+   <div class="f"><label>Date</label><input type="date" name="d" value="${dkey(new Date())}"></div>
+   <div class="f wide" id="sortrow"><label>Sorted from</label><select name="from">${opts(S.streams,S.streams.find(s=>s.path==='sort')?.id)}</select></div>
+   <div class="f"><label>Stream</label><select name="streamId" required>${opts(S.streams,'','Choose a stream')}</select></div>
+   <div class="f"><label>Tonnes</label><input name="t" type="number" step="0.01" required><div class="hint">For a correction, use a minus for less than the system shows</div></div>
+   <div class="f"><label>By</label><input name="by" list="stafflist2"><datalist id="stafflist2">${S.staff.map(a=>`<option value="${esc(a.name)}">`).join('')}</datalist></div>
+   <div class="f wide"><label>Reason / note</label><input name="reason"></div></div>`,
+  `<button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn pri" value="ok">Save</button>`,
+  f=>{const ts=new Date(f.d+'T12:00').getTime(),t=Number(f.t);
+    if(f.kind==='sort'){if(f.from===f.streamId){toast('Choose a different stream');return false}
+      S.adjust.push({id:uid(),siteId:S.site,ts,streamId:f.from,tonnes:-Math.abs(t),reason:'Sorted to '+stream(f.streamId).name+(f.reason?' — '+f.reason:''),by:f.by});
+      S.adjust.push({id:uid(),siteId:S.site,ts,streamId:f.streamId,tonnes:Math.abs(t),reason:'Sorted from '+stream(f.from).name+(f.reason?' — '+f.reason:''),by:f.by});
+    }else S.adjust.push({id:uid(),siteId:S.site,ts,streamId:f.streamId,tonnes:t,reason:f.reason||'Stocktake correction',by:f.by});
+    save();toast('Adjustment saved');render();});
+}
+
+function vOut(){
+  let os=here(S.outbound).filter(o=>inRange(o.ts,outFilter.from,outFilter.to)).sort((a,b)=>b.ts-a.ts);
+  const tot=os.reduce((a,o)=>a+Number(o.tonnes||0),0);
+  return head('Outbound','Loads leaving site','Bales, containers and bins going to a recycler, a buyer, a reuse partner or landfill. This is what the diversion report counts as recovered.',
+   `<button class="btn" onclick="exportOut()">Export CSV</button><button class="btn pri" onclick="outDlg()">New outbound load</button>`)+
+  `<div class="card"><div class="row" style="margin-bottom:14px">
+   <div class="f"><label>From</label><input type="date" value="${outFilter.from}" onchange="outFilter.from=this.value;render()"></div>
+   <div class="f"><label>To</label><input type="date" value="${outFilter.to}" onchange="outFilter.to=this.value;render()"></div>
+   <div style="margin-left:auto;font-size:14px;color:var(--muted)"><b style="color:var(--ink)">${os.length}</b> loads · <b style="color:var(--ink)">${t1(tot)} t</b></div></div>
+  ${os.length?`<div class="tw"><table><thead><tr><th>Date</th><th>Stream</th><th>Destination</th><th>Pathway</th><th>Ref</th><th class="num">Tonnes</th><th class="num">Sale $</th><th class="num">Cost $</th></tr></thead><tbody>
+  ${os.map(o=>`<tr onclick="outDlg('${o.id}')" style="cursor:pointer"><td class="mono">${dt(o.ts)}</td><td>${esc(stream(o.streamId).name)}</td><td>${esc(dest(o.destId).name)}</td><td><span class="tag ${o.path==='residual'?'res':'ok'}">${esc(OUTPATH[o.path])}</span></td><td class="mono">${esc(o.ref)}</td><td class="num">${t1(o.tonnes)}</td><td class="num">${o.revenue!=null?money(o.revenue):'—'}</td><td class="num">${o.cost!=null?money(o.cost):'—'}</td></tr>`).join('')}
+  </tbody></table></div>`:`<div class="empty"><b>No outbound loads in this period</b>${S.dests.length?'':'Add your downstream destinations in Setup first, or type a new one in the form.'}</div>`}</div>`;
+}
+function outDlg(id){
+  const o=id?S.outbound.find(x=>x.id===id):{ts:Date.now(),path:'recycle'};
+  openDlg(id?'Outbound load':'New outbound load',`<div class="form">
+   <div class="f"><label>Date</label><input type="date" name="d" value="${dkey(o.ts)}" required></div>
+   <div class="f"><label>Stream</label><select name="streamId" required onchange="const s=S.streams.find(x=>x.id===this.value);if(s&&s.path!=='sort')this.form.path.value=s.path==='reuse'?'reuse':s.path==='residual'?'residual':this.form.path.value">${opts(S.streams,o.streamId,'Choose a stream')}</select></div>
+   <div class="f"><label>Tonnes</label><input name="tonnes" type="number" step="0.01" min="0" value="${o.tonnes??''}" required></div>
+   <div class="f"><label>Destination</label><input name="dest" list="destlist" value="${esc(id?dest(o.destId).name:'')}" placeholder="Recycler, buyer, partner or landfill" required><datalist id="destlist">${S.dests.map(a=>`<option value="${esc(a.name)}">`).join('')}</datalist></div>
+   <div class="f"><label>Pathway</label><select name="path">${opts(Object.entries(OUTPATH).map(([id,name])=>({id,name})),o.path)}</select></div>
+   <div class="f"><label>Container / bale / docket ref</label><input name="ref" value="${esc(o.ref)}"></div>
+   <div class="f"><label>Sale value $ (ex GST)</label><input name="revenue" type="number" step="0.01" min="0" value="${o.revenue??''}" placeholder="If the load was sold"></div>
+   <div class="f"><label>Disposal / haulage cost $ (ex GST)</label><input name="cost" type="number" step="0.01" min="0" value="${o.cost??''}" placeholder="Gate fee, levy, freight"></div>
+   <div class="f wide"><label>Notes</label><input name="notes" value="${esc(o.notes)}"></div></div>`,
+  (id?`<button class="btn danger ghost" type="button" onclick="delItem('outbound','${id}')">Delete</button>`:'')+`<button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn pri" value="ok">Save</button>`,
+  f=>{const x=id?o:{id:uid(),siteId:S.site};
+    let d=S.dests.find(a=>a.name.toLowerCase()===f.dest.trim().toLowerCase());if(!d){d={id:uid(),name:f.dest.trim()};S.dests.push(d)}
+    Object.assign(x,{ts:new Date(f.d+'T12:00').getTime(),streamId:f.streamId,tonnes:Number(f.tonnes),destId:d.id,path:f.path,ref:f.ref.trim(),notes:f.notes.trim(),revenue:num(f.revenue),cost:num(f.cost)});
+    if(!id)S.outbound.push(x);save();toast('Outbound load saved');render();});
+}
+
+let rp={from:today0.slice(0,8)+'01',to:today0};
+function vReport(){
+  const p=periodStats(rp.from,rp.to);
+  const rows=S.streams.map(s=>{
+    const i=p.ds.filter(d=>d.streamId===s.id).reduce((a,d)=>a+netT(d),0);
+    const r=p.os.filter(o=>o.streamId===s.id&&o.path!=='residual').reduce((a,o)=>a+Number(o.tonnes),0);
+    const l=p.os.filter(o=>o.streamId===s.id&&o.path==='residual').reduce((a,o)=>a+Number(o.tonnes),0);
+    return {s,i,r,l,loads:p.ds.filter(d=>d.streamId===s.id).length};
+  }).filter(x=>x.i||x.r||x.l);
+  const byPath={};p.os.forEach(o=>byPath[o.path]=(byPath[o.path]||0)+Number(o.tonnes));
+  const site=S.sites.find(s=>s.id===S.site);
+  return head('Diversion report','Recovered against received','Diversion is recovered tonnes ÷ received tonnes. Residual is shown in full, not netted off. Material still on the floor at period end is shown separately.',
+   `<button class="btn" onclick="window.print()">Print</button><button class="btn pri" onclick="exportReport()">Export CSV</button>`)+
+  periodBar()+`
+  <div class="grid g4 mt">
+    <div class="card kpi"><div class="l">Received</div><div class="v">${t1(p.received)}<small>t</small></div><div class="h">${p.ds.length} gate dockets</div></div>
+    <div class="card kpi"><div class="l">Recovered</div><div class="v">${t1(p.recovered)}<small>t</small></div><div class="h">Recycled, reused or exported</div></div>
+    <div class="card kpi"><div class="l">Residual to landfill</div><div class="v">${t1(p.residual)}<small>t</small></div><div class="h">Reported in full</div></div>
+    <div class="card kpi feature"><div class="l">Diversion rate</div><div class="v">${p.div==null?'—':(p.div*100).toFixed(1)+'<small>%</small>'}</div><div class="h">${t1(Math.max(0,p.received-p.recovered-p.residual))} t still on site or in process</div></div>
+  </div>
+  <div class="grid g2 mt">
+   <div class="card"><h2>Where it went</h2>${Object.keys(OUTPATH).map(k=>{const v=byPath[k]||0;const tot=p.recovered+p.residual||1;return `<div class="sp"><div class="nm">${OUTPATH[k]}</div><div class="bar"><i class="${k==='residual'?'hi':''}" style="width:${v/tot*100}%"></i></div><div class="q">${t1(v)} t</div></div>`}).join('')}</div>
+   <div class="card"><h2>Gate</h2><div class="sp"><div class="nm">Gate fees recorded</div><div></div><div class="q">${money(p.fees)}</div></div><div class="sp"><div class="nm">Public loads</div><div></div><div class="q">${p.ds.filter(d=>d.atype==='Public').length}</div></div><div class="sp"><div class="nm">Trade, council & group loads</div><div></div><div class="q">${p.ds.filter(d=>d.atype!=='Public').length}</div></div><div class="sp"><div class="nm">Loads with notes / rejections</div><div></div><div class="q">${p.ds.filter(d=>d.notes).length}</div></div></div>
+  </div>
+  <div class="card mt"><h2>By stream</h2>${rows.length?`<div class="tw"><table><thead><tr><th>Stream</th><th class="num">Loads in</th><th class="num">Received t</th><th class="num">Recovered t</th><th class="num">Residual t</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${esc(x.s.name)}</td><td class="num">${x.loads}</td><td class="num">${t1(x.i)}</td><td class="num">${t1(x.r)}</td><td class="num">${t1(x.l)}</td></tr>`).join('')}
+  <tr><td><b>Total</b></td><td class="num"><b>${p.ds.length}</b></td><td class="num"><b>${t1(p.received)}</b></td><td class="num"><b>${t1(p.recovered)}</b></td><td class="num"><b>${t1(p.residual)}</b></td></tr></tbody></table></div>`:`<div class="empty"><b>No movements in this period</b>Pick another period, or log dockets and outbound loads first.</div>`}</div>`;
+}
+function setPeriod(k){const n=new Date();let f,t=dkey(n);
+  if(k==='m')f=t.slice(0,8)+'01';
+  if(k==='lm'){const a=new Date(n.getFullYear(),n.getMonth()-1,1),b=new Date(n.getFullYear(),n.getMonth(),0);f=dkey(a);t=dkey(b)}
+  if(k==='q'){const q=Math.floor(n.getMonth()/3)*3;f=dkey(new Date(n.getFullYear(),q,1))}
+  if(k==='y'){const y=n.getMonth()>=6?n.getFullYear():n.getFullYear()-1;f=y+'-07-01'}
+  rp={from:f,to:t};render();}
+
+const LOGT=['Opening check','Closing check','Plant & equipment','Incident / near miss','Visitor / inspection','Rejected load','Customer issue','Handover note','Other'];
+function logRow(l){return `<div class="sp" style="grid-template-columns:auto 1fr auto"><div class="mono" style="font-family:var(--mono);font-size:13px;color:var(--dim)">${dt(l.ts)}<br>${tm(l.ts)}</div><div><span class="tag ${l.type==='Incident / near miss'?'res':''}">${esc(l.type)}</span><div style="margin-top:4px">${esc(l.text)}</div></div><div style="font-size:13px;color:var(--muted);text-align:right">${esc(l.by)}<br><button class="btn sm ghost danger" onclick="delItem('log','${l.id}',true)">Remove</button></div></div>`}
+function vLog(){
+  const ls=here(S.log).slice().sort((a,b)=>b.ts-a.ts);
+  return head('Site log','Shift diary','What happened on site, in order: checks, plant, visitors, rejected loads and handover notes for the next shift.',
+   `<button class="btn pri" onclick="logDlg()">Add entry</button>`)+
+  `<div class="note" style="margin-bottom:16px">Formal safety records — pre-starts, incident reports, policy sign-offs — stay in <a href="https://echeck.com.au" target="_blank" rel="noopener">eCheck</a>. Log a short note here so the shift has the full picture.</div>
+  <div class="card">${ls.length?ls.map(logRow).join(''):`<div class="empty"><b>No log entries yet</b>Start with the opening check.</div>`}</div>`;
+}
+function logDlg(){
+  openDlg('Site log entry',`<div class="form"><div class="f"><label>Type</label><select name="type">${opts(LOGT)}</select></div>
+  <div class="f"><label>By</label><input name="by" list="stafflist3"><datalist id="stafflist3">${S.staff.map(a=>`<option value="${esc(a.name)}">`).join('')}</datalist></div>
+  <div class="f wide"><label>Entry</label><textarea name="text" rows="4" required></textarea></div></div>`,
+  `<button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn pri" value="ok">Save</button>`,
+  f=>{S.log.push({id:uid(),siteId:S.site,ts:Date.now(),type:f.type,text:f.text.trim(),by:f.by.trim()});addStaff(f.by.trim());save();toast('Logged');render();});
+}
+
+function vSetup(){
+  return head('Setup','Fill out your site','Everything here is yours to change. Start with sites and streams, then add customers, staff and destinations — or let them build up as you use the gate and outbound forms.')+
+  `<div class="grid g2">
+   <div class="card list-edit"><h2>Sites</h2>${S.sites.map(s=>`<div class="item"><input value="${esc(s.name)}" onchange="upd('sites','${s.id}','name',this.value)" style="flex:1" aria-label="Site name"><input value="${esc(s.address)}" placeholder="Address" onchange="upd('sites','${s.id}','address',this.value)" style="flex:1.4" aria-label="Address"><input type="number" min="0" value="${s.tankL??''}" placeholder="Fuel tank L" title="Site fuel tank size in litres" onchange="upd('sites','${s.id}','tankL',num(this.value))" style="width:110px" aria-label="Fuel tank litres">${S.sites.length>1?`<button class="btn sm ghost danger" onclick="rmSite('${s.id}')">Remove</button>`:''}</div>`).join('')}
+    <button class="btn sm mt" onclick="S.sites.push({id:uid(),name:'New site',address:''});save();render()">Add site</button></div>
+   <div class="card list-edit"><h2>Customers & accounts</h2>${S.accounts.length?S.accounts.map(a=>`<div class="item"><input value="${esc(a.name)}" onchange="upd('accounts','${a.id}','name',this.value)" style="flex:1" aria-label="Account"><select onchange="upd('accounts','${a.id}','type',this.value)">${opts(['Trade account','Council','Group business','Other'],a.type)}</select><button class="btn sm ghost danger" onclick="rm('accounts','${a.id}')">Remove</button></div>`).join(''):'<p class="sub" style="margin:0 0 6px">None yet. Typing a new name on a docket adds it here.</p>'}
+    <button class="btn sm mt" onclick="S.accounts.push({id:uid(),name:'New account',type:'Trade account'});save();render()">Add account</button></div>
+  </div>
+  <div class="card list-edit mt"><div class="row" style="justify-content:space-between"><h2>Material streams & price list</h2><span style="font-size:13px;color:var(--muted)">Gate price fills in the fee on each docket · capacity drives the stockpile bars</span></div>
+   <div class="tw"><table><thead><tr><th>Stream</th><th>Group</th><th>Default pathway</th><th class="num">Capacity t</th><th class="num">Gate price $</th><th>Charged</th><th></th></tr></thead><tbody>
+   ${S.streams.map(s=>`<tr><td><input value="${esc(s.name)}" onchange="upd('streams','${s.id}','name',this.value)" style="width:100%;min-width:160px"></td><td><input value="${esc(s.group)}" onchange="upd('streams','${s.id}','group',this.value)" style="width:100%;min-width:110px"></td><td><select onchange="upd('streams','${s.id}','path',this.value)">${opts(Object.entries(PATH).map(([id,name])=>({id,name})),s.path)}</select></td><td class="num"><input type="number" min="0" value="${esc(s.cap)}" onchange="upd('streams','${s.id}','cap',this.value)" style="width:90px"></td><td class="num"><input type="number" min="0" step="0.01" value="${s.rate??''}" onchange="upd('streams','${s.id}','rate',num(this.value))" style="width:90px" aria-label="Gate price"></td><td><select onchange="upd('streams','${s.id}','rateUnit',this.value)" aria-label="Charged per">${opts([{id:'',name:'Not set'},...Object.entries(RATEU).map(([id,name])=>({id,name}))],s.rateUnit||'')}</select></td><td><button class="btn sm ghost danger" onclick="rm('streams','${s.id}')">Remove</button></td></tr>`).join('')}
+   </tbody></table></div>
+   <button class="btn sm mt" onclick="S.streams.push({id:uid(),name:'New stream',group:'Other',path:'recycle',cap:'',fee:'',sort:S.streams.reduce((m,x)=>Math.max(m,x.sort||0),0)+1});save();render()">Add stream</button></div>
+  <div class="grid g2 mt">
+   <div class="card list-edit"><h2>Downstream destinations</h2>${S.dests.length?S.dests.map(a=>`<div class="item"><input value="${esc(a.name)}" onchange="upd('dests','${a.id}','name',this.value)" style="flex:1" aria-label="Destination"><button class="btn sm ghost danger" onclick="rm('dests','${a.id}')">Remove</button></div>`).join(''):'<p class="sub" style="margin:0 0 6px">Recyclers, buyers, reuse partners and landfill. Typing a new one on an outbound load adds it here.</p>'}
+    <button class="btn sm mt" onclick="S.dests.push({id:uid(),name:'New destination'});save();render()">Add destination</button></div>
+   <div class="card list-edit"><h2>Staff</h2>${S.staff.length?S.staff.map(a=>`<div class="item"><input value="${esc(a.name)}" onchange="upd('staff','${a.id}','name',this.value)" style="flex:1" aria-label="Staff"><button class="btn sm ghost danger" onclick="rm('staff','${a.id}')">Remove</button></div>`).join(''):'<p class="sub" style="margin:0 0 6px">Names for the gate, floor and log. Typing a new name on a docket or log entry adds it here.</p>'}
+    <button class="btn sm mt" onclick="S.staff.push({id:uid(),name:'New staff member'});save();render()">Add staff member</button></div>
+  </div>
+  <div class="card list-edit mt"><h2>Who can sign in</h2><p class="sub" style="margin:0 0 10px">Only these emails can see or enter anything, even with a working login. Adding an email here gives access; the login itself is created in Supabase (Authentication → Users → Add user).</p>
+   ${S.access.map(a=>`<div class="item"><input value="${esc(a.email)}" readonly style="flex:1" aria-label="Approved email">${a.email.toLowerCase()===String(S.user).toLowerCase()?'<span class="tag ok">You</span>':`<button class="btn sm ghost danger" onclick="rmAccess('${a.id}')">Remove</button>`}</div>`).join('')}
+   <div class="item"><input id="newacc" type="email" placeholder="name@company.com.au" style="flex:1" aria-label="New approved email"><button class="btn sm pri" onclick="addAccess()">Add</button></div></div>
+  <div class="card mt"><h2>Account & data</h2><p class="sub" style="margin:0 0 14px">Signed in as <b>${esc(S.user)}</b>. Everything here is saved to the Recycle Group site-operations database and shared with every signed-in staff member.</p>
+   <div class="row"><button class="btn" onclick="backup()">Download a copy of all data</button><button class="btn" onclick="signOut()">Sign out</button></div></div>`;
+}
+function addAccess(){const v=$('#newacc').value.trim().toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)){toast('Enter a full email address');return}if(S.access.some(a=>a.email.toLowerCase()===v)){toast('Already on the list');return}S.access.push({id:uid(),email:v,addedBy:S.user});save();render();toast(v+' can now sign in once their login exists')}
+function rmAccess(id){if(!confirm('Remove this person\'s access?'))return;S.access=S.access.filter(a=>a.id!==id);save();render()}
+function upd(col,id,k,v){const o=S[col].find(x=>x.id===id);if(o){o[k]=v;save();if(col==='sites')renderNav()}}
+function rm(col,id){
+  if(col==='streams'&&(S.dockets.some(d=>d.streamId===id)||S.outbound.some(o=>o.streamId===id))){toast('That stream has loads against it — rename it instead');return}
+  if(col==='assets'&&(S.fuel.some(f=>f.assetId===id)||S.maint.some(m=>m.assetId===id))){toast('That machine has fuel or repair history — untick Active instead');return}
+  if(col==='dests'&&S.outbound.some(o=>o.destId===id)){toast('That destination has loads against it — rename it instead');return}
+  S[col]=S[col].filter(x=>x.id!==id);save();render();}
+function rmSite(id){if(S.dockets.some(d=>d.siteId===id)){toast('That site has dockets — rename it instead');return}S.sites=S.sites.filter(s=>s.id!==id);if(S.site===id)S.site=S.sites[0].id;save();render()}
+function delItem(col,id,noDlg){if(!confirm('Delete this record?'))return;S[col]=S[col].filter(x=>x.id!==id);save();if(!noDlg)$('#dlg').close();render();toast('Deleted')}
+
+/* ---------- dialog ---------- */
+let dlgSubmit=null;
+function openDlg(title,body,foot,onOk){$('#dlgt').textContent=title;$('#dlgb').innerHTML=body;$('#dlgf').innerHTML=foot;dlgSubmit=onOk;$('#dlg').showModal();setTimeout(()=>{const i=$('#dlgb').querySelector('input:not([type=hidden]),select');if(i&&window.innerWidth>860)i.focus()},50)}
+$('#dlgform').addEventListener('submit',e=>{
+  if(e.submitter&&e.submitter.value==='ok'){
+    e.preventDefault();
+    const fd=Object.fromEntries(new FormData(e.target));
+    if(dlgSubmit&&dlgSubmit(fd)!==false)$('#dlg').close();
+  }
+});
+
+/* ---------- export / backup ---------- */
+function exportDockets(){const ds=here(S.dockets).filter(d=>inRange(d.ts,gateFilter.from,gateFilter.to)).sort((a,b)=>a.ts-b.ts);
+  csv(`gate-dockets_${gateFilter.from}_${gateFilter.to}.csv`,[['Docket','Date','Time','Customer type','Customer','Rego','Vehicle','Stream','Gross kg','Tare kg','Net t','Volume m3','Items','Fee','Payment','Staff','Notes','Status'],
+  ...ds.map(d=>[d.no,dkey(d.ts),tm(d.ts),d.atype,d.account,d.rego,d.veh,stream(d.streamId).name,d.gross,d.tare,d.status==='onsite'?'':netT(d).toFixed(3),d.vol,d.items,d.fee,d.pay,d.by,d.notes,d.status])])}
+function exportOut(){const os=here(S.outbound).filter(o=>inRange(o.ts,outFilter.from,outFilter.to)).sort((a,b)=>a.ts-b.ts);
+  csv(`outbound_${outFilter.from}_${outFilter.to}.csv`,[['Date','Stream','Destination','Pathway','Ref','Tonnes','Sale value ex GST','Cost ex GST','Notes'],...os.map(o=>[dkey(o.ts),stream(o.streamId).name,dest(o.destId).name,OUTPATH[o.path],o.ref,o.tonnes,o.revenue,o.cost,o.notes])])}
+function exportReport(){const p=periodStats(rp.from,rp.to);const site=S.sites.find(s=>s.id===S.site);
+  const rows=S.streams.map(s=>[s.name,p.ds.filter(d=>d.streamId===s.id).reduce((a,d)=>a+netT(d),0),p.os.filter(o=>o.streamId===s.id&&o.path!=='residual').reduce((a,o)=>a+Number(o.tonnes),0),p.os.filter(o=>o.streamId===s.id&&o.path==='residual').reduce((a,o)=>a+Number(o.tonnes),0)]).filter(r=>r[1]||r[2]||r[3]);
+  csv(`diversion-report_${rp.from}_${rp.to}.csv`,[['Site',site.name],['Period',rp.from+' to '+rp.to],['Method','Diversion = recovered tonnes / received tonnes; residual reported in full'],[],['Stream','Received t','Recovered t','Residual t'],...rows.map(r=>[r[0],r[1].toFixed(3),r[2].toFixed(3),r[3].toFixed(3)]),['Total',p.received.toFixed(3),p.recovered.toFixed(3),p.residual.toFixed(3)],[],['Diversion rate',p.div==null?'':(p.div*100).toFixed(1)+'%']])}
+function backup(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({exported:new Date().toISOString(),...S},null,1)],{type:'application/json'}));a.download='rg-site-ops-backup_'+dkey(new Date())+'.json';a.click()}
+
+/* ---------- plant, fuel, costs & financials ---------- */
+const ASSET_TYPES=['Excavator','Loader','Shredder','Baler','Densifier','Conveyor / screen','Forklift','Truck','Ute / car','Generator','Other'];
+const MAINT_KINDS=['Scheduled service','Breakdown','Repair','Inspection','Tyres','Other'];
+const COST_CATS=['Electricity','Water','Consumables & grease','Parts & materials','Equipment hire','Disposal & landfill levy','Haulage & freight','Contractors','Wages (not in labour log)','Rent & rates','Insurance','Licences & compliance','Office & IT','Other'];
+const ROLES=['Gate & weighbridge','Floor & sorting','Plant operator','Processing line','Driver','Maintenance','Supervisor','Other'];
+const FUEL_TYPES=['Diesel','Petrol','AdBlue','LPG','Other'];
+const asset=id=>S.assets.find(a=>a.id===id)||{name:'—'};
+const fuelTotal=f=>num(f.total)!=null?Number(f.total):(Number(f.litres)||0)*(Number(f.price)||0);
+const inP=(a,from,to)=>here(a).filter(x=>inRange(x.ts,from,to));
+const m0=n=>n==null||isNaN(n)?'—':(n<0?'−':'')+'$'+Math.abs(Math.round(n)).toLocaleString('en-AU');
+const sum=(a,f)=>a.reduce((t,x)=>t+(Number(f(x))||0),0);
+const siteAssets=()=>S.assets.filter(a=>a.siteId===S.site);
+function staffList(id){return `<datalist id="${id}">${S.staff.map(a=>`<option value="${esc(a.name)}">`).join('')}</datalist>`}
+function bumpMeter(assetId,meter){const a=S.assets.find(x=>x.id===assetId);if(a&&meter!=null&&(num(a.meter)==null||meter>Number(a.meter)))a.meter=meter}
+const delBtn=(col,id)=>`<button class="btn danger ghost" type="button" onclick="delItem('${col}','${id}')">Delete</button>`;
+const okBtns=`<button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn pri" value="ok">Save</button>`;
+
+function serviceState(a){
+  if(here(S.maint).some(m=>m.assetId===a.id&&m.status==='Open'))return {k:'down',t:'Fault open'};
+  const every=num(a.serviceEvery),m=num(a.meter),u=a.meterUnit||'h';
+  if(!every||m==null)return {k:'',t:'No service interval set'};
+  const due=(num(a.lastService)||0)+every,left=due-m;
+  if(left<0)return {k:'over',t:`Service overdue by ${Math.round(-left).toLocaleString('en-AU')} ${u}`};
+  if(left<=every*.1)return {k:'soon',t:`Service due in ${Math.round(left).toLocaleString('en-AU')} ${u}`};
+  return {k:'ok',t:`Next service at ${Math.round(due).toLocaleString('en-AU')} ${u}`};
+}
+function tankLevel(){const site=S.sites.find(s=>s.id===S.site);const cap=num(site&&site.tankL);const fs=here(S.fuel);
+  return {cap,level:sum(fs.filter(f=>f.kind==='purchase'&&!f.assetId),f=>f.litres)-sum(fs.filter(f=>f.kind==='issue'),f=>f.litres)}}
+function fuelStats(from,to){const fs=inP(S.fuel,from,to),buys=fs.filter(f=>f.kind==='purchase');
+  const litres=sum(buys,f=>f.litres),spend=sum(buys,fuelTotal);
+  return {fs,buys,litres,spend,issued:sum(fs.filter(f=>f.kind==='issue'),f=>f.litres),avg:litres?spend/litres:null}}
+function machineUse(a,from,to){const fs=inP(S.fuel,from,to).filter(f=>f.assetId===a.id);const litres=sum(fs,f=>f.litres);
+  const reads=[...fs,...inP(S.maint,from,to).filter(m=>m.assetId===a.id)].map(x=>num(x.meter)).filter(v=>v!=null);
+  const run=reads.length>1?Math.max(...reads)-Math.min(...reads):null;return {litres,run,rate:run?litres/run:null}}
+function money2(from,to){
+  const p=periodStats(from,to),f=fuelStats(from,to);
+  const sales=sum(p.os,o=>o.revenue),outCost=sum(p.os,o=>o.cost);
+  const ms=inP(S.maint,from,to),maint=sum(ms,m=>(num(m.parts)||0)+(num(m.labourCost)||0));
+  const ls=inP(S.labour,from,to),labour=sum(ls,l=>(Number(l.hours)||0)*(num(l.rate)||0)),hours=sum(ls,l=>l.hours);
+  const cs=inP(S.costs,from,to),byCat={};cs.forEach(c=>byCat[c.category]=(byCat[c.category]||0)+(num(c.amount)||0));
+  const exp=Object.values(byCat).reduce((a,b)=>a+b,0);
+  const gateEx=p.fees/1.1; // gate fees are recorded as charged (inc GST)
+  const revenue=gateEx+sales,costs=f.spend+maint+labour+outCost+exp;
+  const lines=[['Fuel',f.spend],['Labour',labour],['Plant repairs & servicing',maint],['Outbound disposal & haulage',outCost],...Object.entries(byCat)].filter(x=>x[1]).sort((a,b)=>b[1]-a[1]);
+  return {p,f,sales,gateEx,outCost,maint,labour,hours,exp,byCat,revenue,costs,net:revenue-costs,lines,ms,ls,cs};
+}
+function periodBar(note){
+  const n=new Date(),t=dkey(n),m=t.slice(0,8)+'01',q=dkey(new Date(n.getFullYear(),Math.floor(n.getMonth()/3)*3,1)),fy=(n.getMonth()>=6?n.getFullYear():n.getFullYear()-1)+'-07-01';
+  const lm=[dkey(new Date(n.getFullYear(),n.getMonth()-1,1)),dkey(new Date(n.getFullYear(),n.getMonth(),0))];
+  const match={m:rp.from===m&&rp.to===t,lm:rp.from===lm[0]&&rp.to===lm[1],q:rp.from===q&&rp.to===t,y:rp.from===fy&&rp.to===t};const act=['m','lm','q','y'].find(k=>match[k]);const on=k=>k===act?'on':'';
+  return `<div class="card"><div class="row">
+    <div class="seg">${[['m','This month'],['lm','Last month'],['q','This quarter'],['y','Financial year']].map(([k,l])=>`<button type="button" class="${on(k)}" onclick="setPeriod('${k}')">${l}</button>`).join('')}</div>
+    <div class="f"><input type="date" value="${rp.from}" onchange="rp.from=this.value;render()" aria-label="From"></div>
+    <div class="f"><input type="date" value="${rp.to}" onchange="rp.to=this.value;render()" aria-label="To"></div>
+    ${note?`<span style="color:var(--muted);font-size:13px">${note}</span>`:''}</div></div>`}
+function alerts(){const a=[];
+  here(S.dockets).filter(d=>d.status==='onsite'&&Date.now()-d.ts>2*3600e3).forEach(d=>a.push(['res',`${d.rego||d.no} has been on site for over 2 hours — weigh it out or check`,`docketDlg('${d.id}')`]));
+  here(S.maint).filter(m=>m.status==='Open').forEach(m=>a.push(['res',`${asset(m.assetId).name}: ${m.kind.toLowerCase()} open since ${dt(m.ts)}`,`maintDlg('${m.id}')`]));
+  siteAssets().filter(x=>x.active!==false).forEach(x=>{const st=serviceState(x);if(st.k==='over'||st.k==='soon')a.push([st.k==='over'?'res':'on',`${x.name}: ${st.t}`,`maintDlg(null,'${x.id}')`])});
+  const soh=stockOnHand();S.streams.forEach(s=>{const c=num(s.cap);if(c&&soh[s.id]/c>.85)a.push(['on',`${s.name} stockpile at ${Math.round(soh[s.id]/c*100)}% of capacity`,`go('stock')`])});
+  const tk=tankLevel();if(tk.cap&&tk.level/tk.cap<.2)a.push(['on',`Site fuel tank is low: about ${Math.max(0,Math.round(tk.level)).toLocaleString('en-AU')} L left`,`go('fuel')`]);
+  return a}
+
+/* ----- chart: tonnes in and out, by day (or month for long periods) ----- */
+function barPath(x,y,w,h){if(h<=0.5)return '';const r=Math.min(4,w/2,h);return `M${x},${y+h}V${y+r}Q${x},${y} ${x+r},${y}H${x+w-r}Q${x+w},${y} ${x+w},${y+r}V${y+h}Z`}
+function flowChart(from,to){
+  const days=[];let d=new Date(from+'T00:00');const end=new Date(to+'T00:00');while(d<=end&&days.length<800){days.push(dkey(d));d.setDate(d.getDate()+1)}
+  const monthly=days.length>62,key=k=>monthly?k.slice(0,7):k;
+  const buckets=[...new Set(days.map(key))];const inT={},outT={};
+  here(S.dockets).forEach(x=>{const k=key(dkey(x.ts));if(buckets.includes(k))inT[k]=(inT[k]||0)+netT(x)});
+  here(S.outbound).forEach(x=>{const k=key(dkey(x.ts));if(buckets.includes(k))outT[k]=(outT[k]||0)+(+x.tonnes||0)});
+  const max=Math.max(...buckets.map(k=>Math.max(inT[k]||0,outT[k]||0)));
+  if(!max)return `<div class="empty" style="padding:30px"><b>No tonnes moved in this period</b>Dockets and outbound loads will chart here.</div>`;
+  const nice=v=>{const p=Math.pow(10,Math.floor(Math.log10(v))),n=v/p;return (n<=1?1:n<=2?2:n<=5?5:10)*p};const top=nice(max*1.05);
+  const W=720,H=220,L=44,B=26,T=8,cw=(W-L-6)/buckets.length,bw=Math.max(1.5,Math.min(16,cw/2-2));
+  const y=v=>T+(H-T-B)*(1-v/top);
+  const lab=k=>monthly?new Date(k+'-01T00:00').toLocaleDateString('en-AU',{month:'short'}):dt(k);
+  let g=`<svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="Tonnes in and out ${monthly?'per month':'per day'}">`;
+  [0,top/2,top].forEach(t=>g+=`<line x1="${L}" x2="${W-4}" y1="${y(t)}" y2="${y(t)}" class="gl"/><text x="${L-8}" y="${y(t)+4}" class="ax" text-anchor="end">${top<10?t.toFixed(1):Math.round(t)}</text>`);
+  const every=Math.ceil(buckets.length/8);
+  buckets.forEach((k,i)=>{const x=L+i*cw+cw/2,a=inT[k]||0,b=outT[k]||0;
+    g+=`<g class="hit"><rect class="hb" x="${L+i*cw}" y="${T}" width="${cw}" height="${H-T-B}" fill="transparent"/>`+
+      (a?`<path d="${barPath(x-bw-1,y(a),bw,H-B-y(a))}" class="b1"/>`:'')+(b?`<path d="${barPath(x+1,y(b),bw,H-B-y(b))}" class="b2"/>`:'')+
+      `<title>${lab(k)}: ${t1(a)} t in · ${t1(b)} t out</title></g>`;
+    if(i%every===0)g+=`<text x="${x}" y="${H-7}" class="ax" text-anchor="middle">${lab(k)}</text>`});
+  return g+`<line x1="${L}" x2="${W-4}" y1="${H-B}" y2="${H-B}" class="base"/></svg>`;
+}
+
+/* ----- Fuel ----- */
+function vFuel(){
+  const f=fuelStats(rp.from,rp.to),p=periodStats(rp.from,rp.to),tk=tankLevel();
+  const rows=f.fs.slice().sort((a,b)=>b.ts-a.ts);
+  const machines=siteAssets().map(a=>({a,...machineUse(a,rp.from,rp.to)})).filter(x=>x.litres).sort((a,b)=>b.litres-a.litres);
+  return head('Fuel','Fuel use and spend','Log every delivery or fuel-card fill as a purchase. If you run a site tank, log what goes into each machine as an issue — that tracks the tank and litres per machine without counting the cost twice.',
+   `<button class="btn" onclick="exportFuel()">Export CSV</button><button class="btn" onclick="fuelDlg(null,'issue')">Issue to machine</button><button class="btn pri" onclick="fuelDlg(null,'purchase')">Log fuel purchase</button>`)+
+  periodBar('Amounts ex GST')+
+  `<div class="grid g4 mt">
+   <div class="card kpi feature"><div class="l">Fuel spend</div><div class="v">${m0(f.spend)}</div><div class="h">${f.buys.length} purchase${f.buys.length===1?'':'s'} this period</div></div>
+   <div class="card kpi"><div class="l">Litres bought</div><div class="v">${Math.round(f.litres).toLocaleString('en-AU')}<small>L</small></div><div class="h">Average ${f.avg==null?'—':'$'+f.avg.toFixed(3)+' per litre'}</div></div>
+   <div class="card kpi"><div class="l">Fuel per tonne received</div><div class="v">${p.received&&f.litres?(f.litres/p.received).toFixed(2):'—'}<small>L/t</small></div><div class="h">${p.received&&f.spend?m0(f.spend/p.received)+' of fuel per tonne':'Needs fuel and tonnes logged'}</div></div>
+   <div class="card kpi"><div class="l">Site tank</div><div class="v">${tk.cap?Math.max(0,Math.round(tk.level)).toLocaleString('en-AU')+'<small>L</small>':'—'}</div><div class="h">${tk.cap?Math.round(Math.max(0,tk.level)/tk.cap*100)+'% of '+tk.cap.toLocaleString('en-AU')+' L':'Set the tank size in Setup to track it'}</div>${tk.cap?`<div class="bar" style="margin-top:10px"><i class="${tk.level/tk.cap<.2?'hi':''}" style="width:${Math.max(0,Math.min(100,tk.level/tk.cap*100))}%"></i></div>`:''}</div>
+  </div>
+  ${machines.length?`<div class="card mt"><h2>By machine</h2><div class="tw"><table><thead><tr><th>Machine</th><th class="num">Litres</th><th class="num">Run this period</th><th class="num">Litres per hour / km</th></tr></thead><tbody>${machines.map(x=>`<tr><td>${esc(x.a.name)}</td><td class="num">${Math.round(x.litres).toLocaleString('en-AU')}</td><td class="num">${x.run==null?'—':Math.round(x.run).toLocaleString('en-AU')+' '+esc(x.a.meterUnit||'h')}</td><td class="num">${x.rate==null?'—':x.rate.toFixed(1)}</td></tr>`).join('')}</tbody></table></div><p style="font-size:12px;color:var(--dim);margin:10px 0 0">Run time comes from the meter readings logged with fuel and services in this period, so it needs at least two readings.</p></div>`:''}
+  <div class="card mt"><h2>Fuel entries</h2>${rows.length?`<div class="tw"><table><thead><tr><th>Date</th><th>Type</th><th>Machine / tank</th><th>Fuel</th><th class="num">Litres</th><th class="num">$ per L</th><th class="num">Total</th><th>Supplier · ref</th><th class="num">Meter</th></tr></thead><tbody>
+   ${rows.map(x=>`<tr onclick="fuelDlg('${x.id}')" style="cursor:pointer"><td class="mono">${dt(x.ts)}</td><td><span class="tag ${x.kind==='purchase'?'on':''}">${x.kind==='purchase'?'Purchase':'Issue'}</span></td><td>${x.assetId?esc(asset(x.assetId).name):'Site tank'}</td><td>${esc(x.fuelType)}</td><td class="num">${t1(+x.litres||0)}</td><td class="num">${x.kind==='purchase'&&num(x.price)!=null?'$'+Number(x.price).toFixed(3):'—'}</td><td class="num">${x.kind==='purchase'?money(fuelTotal(x)):'—'}</td><td>${esc([x.supplier,x.ref].filter(Boolean).join(' · '))}</td><td class="num">${x.meter??'—'}</td></tr>`).join('')}</tbody></table></div>`:`<div class="empty"><b>No fuel logged in this period</b>Log a delivery, a fuel-card fill, or fuel issued to a machine.</div>`}</div>`;
+}
+function fuelDlg(id,kind){
+  const f=id?S.fuel.find(x=>x.id===id):{ts:Date.now(),kind:kind||'purchase',fuelType:'Diesel'};
+  const sup=[...new Set(S.fuel.map(x=>x.supplier).filter(Boolean))];
+  openDlg(id?'Fuel entry':(f.kind==='purchase'?'Log fuel purchase':'Issue fuel to a machine'),`<div class="form">
+   <div class="f"><label>Type</label><select name="kind" onchange="fuelKind(this.value)">${opts([{id:'purchase',name:'Purchase (delivery or fuel card)'},{id:'issue',name:'Issued from the site tank'}],f.kind)}</select></div>
+   <div class="f"><label>Date</label><input type="date" name="d" value="${dkey(f.ts)}" required></div>
+   <div class="f"><label id="assetlbl">Machine</label><select name="assetId">${opts(siteAssets().filter(a=>a.active!==false||a.id===f.assetId),f.assetId,'Site tank')}</select></div>
+   <div class="f"><label>Fuel</label><select name="fuelType">${opts(FUEL_TYPES,f.fuelType)}</select></div>
+   <div class="f"><label>Litres</label><input name="litres" type="number" step="0.01" min="0" value="${f.litres??''}" required oninput="fuelCalc()"></div>
+   <div class="f pz"><label>Price per litre $ (ex GST)</label><input name="price" type="number" step="0.001" min="0" value="${f.price??''}" oninput="fuelCalc()"></div>
+   <div class="f pz"><label>Total $ (ex GST)</label><input name="total" type="number" step="0.01" min="0" value="${f.total??''}" ${f.total!=null?'data-touched="1"':''} oninput="this.dataset.touched=1"><div class="hint">Fills in from litres × price — overwrite to match the invoice</div></div>
+   <div class="f pz"><label>Supplier</label><input name="supplier" value="${esc(f.supplier)}" list="supplist"><datalist id="supplist">${sup.map(x=>`<option value="${esc(x)}">`).join('')}</datalist></div>
+   <div class="f pz"><label>Invoice / docket ref</label><input name="ref" value="${esc(f.ref)}"></div>
+   <div class="f"><label>Meter reading (hours or km)</label><input name="meter" type="number" step="0.1" min="0" value="${f.meter??''}"><div class="hint">Keeps the machine's hours and service due date current</div></div>
+   <div class="f"><label>By</label><input name="by" list="sl4" value="${esc(f.by)}">${staffList('sl4')}</div>
+   <div class="f wide"><label>Notes</label><input name="notes" value="${esc(f.notes)}"></div></div>`,
+  (id?delBtn('fuel',id):'')+okBtns,
+  v=>{if(v.kind==='issue'&&!v.assetId){toast('Choose the machine the fuel went into');return false}
+    const x=id?f:{id:uid(),siteId:S.site};const buy=v.kind==='purchase';
+    Object.assign(x,{kind:v.kind,ts:new Date(v.d+'T12:00').getTime(),assetId:v.assetId||'',fuelType:v.fuelType,litres:num(v.litres),price:buy?num(v.price):null,total:buy?(num(v.total)??(num(v.price)!=null?num(v.litres)*num(v.price):null)):null,supplier:buy?v.supplier.trim():'',ref:buy?v.ref.trim():'',meter:num(v.meter),by:v.by.trim(),notes:v.notes.trim()});
+    bumpMeter(x.assetId,x.meter);addStaff(x.by);if(!id)S.fuel.push(x);save();toast('Fuel saved');render();});
+  fuelKind(f.kind);
+}
+function fuelKind(k){const buy=k==='purchase';document.querySelectorAll('#dlgb .pz').forEach(e=>e.style.display=buy?'':'none');
+  const l=$('#assetlbl');if(l)l.textContent=buy?'Into (leave as site tank for a delivery)':'Machine';
+  const s=$('#dlgform').assetId;if(s&&s.options[0])s.options[0].textContent=buy?'Site tank':'Choose a machine';}
+function fuelCalc(){const f=$('#dlgform');if(!f.total||f.total.dataset.touched)return;const l=num(f.litres.value),pr=num(f.price.value);if(l!=null&&pr!=null)f.total.value=(l*pr).toFixed(2)}
+function exportFuel(){const fs=inP(S.fuel,rp.from,rp.to).sort((a,b)=>a.ts-b.ts);
+  csv(`fuel_${rp.from}_${rp.to}.csv`,[['Date','Type','Machine / tank','Fuel','Litres','Price per L ex GST','Total ex GST','Supplier','Ref','Meter','By','Notes'],...fs.map(x=>[dkey(x.ts),x.kind,x.assetId?asset(x.assetId).name:'Site tank',x.fuelType,x.litres,x.price,x.kind==='purchase'?fuelTotal(x).toFixed(2):'',x.supplier,x.ref,x.meter,x.by,x.notes])])}
+
+/* ----- Plant & fleet ----- */
+function vPlant(){
+  const as=siteAssets().sort((a,b)=>(a.active===false)-(b.active===false)||a.name.localeCompare(b.name));
+  const ms=inP(S.maint,rp.from,rp.to).sort((a,b)=>b.ts-a.ts),open=here(S.maint).filter(m=>m.status==='Open');
+  const spend=sum(ms,m=>(num(m.parts)||0)+(num(m.labourCost)||0)),down=sum(ms,m=>m.downtime);
+  const due=as.filter(a=>a.active!==false&&['over','soon'].includes(serviceState(a).k));
+  return head('Plant & fleet','Machines, services and repairs','Every machine and vehicle on site with its meter, service interval and repair history. Meter readings logged with fuel or services keep the hours current.',
+   `<button class="btn" onclick="exportMaint()">Export CSV</button><button class="btn" onclick="assetDlg()">Add machine</button><button class="btn pri" onclick="maintDlg()">Log service or repair</button>`)+
+  `<div class="grid g4">
+   <div class="card kpi"><div class="l">Machines</div><div class="v">${as.filter(a=>a.active!==false).length}</div><div class="h">Active on this site</div></div>
+   <div class="card kpi ${open.length?'feature':''}"><div class="l">Open faults</div><div class="v">${open.length}</div><div class="h">${open.length?esc([...new Set(open.map(m=>asset(m.assetId).name))].join(', ')):'Nothing broken down'}</div></div>
+   <div class="card kpi"><div class="l">Services due</div><div class="v">${due.length}</div><div class="h">Overdue, or within 10% of the interval</div></div>
+   <div class="card kpi"><div class="l">Repairs & servicing</div><div class="v">${m0(spend)}</div><div class="h">${Math.round(down)} h downtime · selected period</div></div>
+  </div>
+  <div class="card mt"><h2>Register</h2>${as.length?`<div class="tw"><table><thead><tr><th>Machine</th><th>Type</th><th>Rego / serial</th><th class="num">Meter</th><th>Service</th><th></th></tr></thead><tbody>${as.map(a=>{const st=serviceState(a);return `<tr onclick="assetDlg('${a.id}')" style="cursor:pointer;${a.active===false?'opacity:.5':''}"><td><b>${esc(a.name)}</b>${a.active===false?' <span class="tag">Inactive</span>':''}</td><td>${esc(a.type)}</td><td class="mono">${esc(a.ident)}</td><td class="num">${a.meter==null?'—':Math.round(a.meter).toLocaleString('en-AU')+' '+esc(a.meterUnit||'h')}</td><td><span class="tag ${st.k==='over'||st.k==='down'?'res':st.k==='soon'?'on':st.k==='ok'?'ok':''}">${esc(st.t)}</span></td><td class="num"><button class="btn sm" onclick="event.stopPropagation();maintDlg(null,'${a.id}')">Log</button></td></tr>`}).join('')}</tbody></table></div>`:`<div class="empty"><b>No machines yet</b>Add the excavators, loaders, shredders, balers, forklifts and trucks on this site.<div class="mt"><button class="btn pri" onclick="assetDlg()">Add machine</button></div></div>`}</div>
+  <div class="mt">${periodBar('Services and repairs in this period · amounts ex GST')}</div>
+  <div class="card mt"><h2>Services & repairs</h2>${ms.length?`<div class="tw"><table><thead><tr><th>Date</th><th>Machine</th><th>Type</th><th>Status</th><th class="num">Meter</th><th class="num">Downtime h</th><th class="num">Parts</th><th class="num">Labour</th><th>Vendor</th><th>Work done</th></tr></thead><tbody>
+   ${ms.map(m=>`<tr onclick="maintDlg('${m.id}')" style="cursor:pointer"><td class="mono">${dt(m.ts)}</td><td>${esc(asset(m.assetId).name)}</td><td>${esc(m.kind)}</td><td><span class="tag ${m.status==='Open'?'res':'ok'}">${esc(m.status)}</span></td><td class="num">${m.meter??'—'}</td><td class="num">${m.downtime??'—'}</td><td class="num">${m.parts!=null?money(m.parts):'—'}</td><td class="num">${m.labourCost!=null?money(m.labourCost):'—'}</td><td>${esc(m.vendor)}</td><td>${esc(m.notes)}</td></tr>`).join('')}</tbody></table></div>`:`<div class="empty"><b>No services or repairs in this period</b>Log scheduled services, breakdowns and repairs to track cost and downtime.</div>`}</div>`;
+}
+function assetDlg(id){
+  const a=id?S.assets.find(x=>x.id===id):{type:'Excavator',fuel:'Diesel',meterUnit:'h',active:true};
+  const used=id&&(S.fuel.some(f=>f.assetId===id)||S.maint.some(m=>m.assetId===id));
+  openDlg(id?a.name:'Add a machine',`<div class="form">
+   <div class="f"><label>Name</label><input name="name" value="${esc(a.name)}" required placeholder="e.g. Terex shredder 1"></div>
+   <div class="f"><label>Type</label><select name="type">${opts(ASSET_TYPES,a.type)}</select></div>
+   <div class="f"><label>Rego / serial no.</label><input name="ident" value="${esc(a.ident)}"></div>
+   <div class="f"><label>Fuel</label><select name="fuel">${opts([...FUEL_TYPES,'Electric','None'],a.fuel)}</select></div>
+   <div class="f"><label>Meter counts</label><select name="meterUnit">${opts([{id:'h',name:'Engine hours'},{id:'km',name:'Kilometres'}],a.meterUnit||'h')}</select></div>
+   <div class="f"><label>Current meter reading</label><input name="meter" type="number" step="0.1" min="0" value="${a.meter??''}"></div>
+   <div class="f"><label>Service every (hours or km)</label><input name="serviceEvery" type="number" step="1" min="0" value="${a.serviceEvery??''}" placeholder="e.g. 250"></div>
+   <div class="f"><label>Last serviced at reading</label><input name="lastService" type="number" step="0.1" min="0" value="${a.lastService??''}"></div>
+   <div class="f wide"><label>Notes</label><input name="notes" value="${esc(a.notes)}" placeholder="Model, supplier, anything the operators should know"></div>
+   <div class="f wide"><label style="display:flex;gap:8px;align-items:center;text-transform:none;letter-spacing:0;font:500 14px var(--body);color:var(--ink)"><input type="checkbox" name="active" ${a.active!==false?'checked':''} style="width:auto"> Active on this site</label></div></div>`,
+  (id&&!used?delBtn('assets',id):'')+okBtns,
+  v=>{const x=id?a:{id:uid(),siteId:S.site};
+    Object.assign(x,{name:v.name.trim(),type:v.type,ident:v.ident.trim(),fuel:v.fuel,meterUnit:v.meterUnit,meter:num(v.meter),serviceEvery:num(v.serviceEvery),lastService:num(v.lastService),notes:v.notes.trim(),active:v.active==='on'});
+    if(!id)S.assets.push(x);save();toast('Machine saved');render();});
+}
+function maintDlg(id,assetId){
+  const m=id?S.maint.find(x=>x.id===id):{ts:Date.now(),assetId,kind:'Scheduled service',status:'Done'};
+  if(!siteAssets().length){toast('Add a machine first');assetDlg();return}
+  openDlg(id?'Service / repair':'Log a service or repair',`<div class="form">
+   <div class="f"><label>Machine</label><select name="assetId" required>${opts(siteAssets(),m.assetId,'Choose a machine')}</select></div>
+   <div class="f"><label>Date</label><input type="date" name="d" value="${dkey(m.ts)}" required></div>
+   <div class="f"><label>Type</label><select name="kind">${opts(MAINT_KINDS,m.kind)}</select></div>
+   <div class="f"><label>Status</label><select name="status">${opts([{id:'Done',name:'Done / fixed'},{id:'Open',name:'Open — still down or waiting on parts'}],m.status)}</select></div>
+   <div class="f"><label>Meter reading</label><input name="meter" type="number" step="0.1" min="0" value="${m.meter??''}"></div>
+   <div class="f"><label>Downtime (hours)</label><input name="downtime" type="number" step="0.5" min="0" value="${m.downtime??''}"></div>
+   <div class="f"><label>Parts $ (ex GST)</label><input name="parts" type="number" step="0.01" min="0" value="${m.parts??''}"></div>
+   <div class="f"><label>Labour / mechanic $ (ex GST)</label><input name="labourCost" type="number" step="0.01" min="0" value="${m.labourCost??''}"></div>
+   <div class="f"><label>Mechanic / vendor</label><input name="vendor" value="${esc(m.vendor)}"></div>
+   <div class="f"><label>By</label><input name="by" list="sl5" value="${esc(m.by)}">${staffList('sl5')}</div>
+   <div class="f wide"><label>Work done / fault</label><textarea name="notes" rows="2">${esc(m.notes)}</textarea></div></div>
+   <div class="note mt">A scheduled service with a meter reading resets the machine's next-service point.</div>`,
+  (id?delBtn('maint',id):'')+okBtns,
+  v=>{const x=id?m:{id:uid(),siteId:S.site};
+    Object.assign(x,{assetId:v.assetId,ts:new Date(v.d+'T12:00').getTime(),kind:v.kind,status:v.status,meter:num(v.meter),downtime:num(v.downtime),parts:num(v.parts),labourCost:num(v.labourCost),vendor:v.vendor.trim(),by:v.by.trim(),notes:v.notes.trim()});
+    bumpMeter(x.assetId,x.meter);const a=S.assets.find(y=>y.id===x.assetId);
+    if(a&&x.kind==='Scheduled service'&&x.meter!=null&&x.status==='Done'&&(num(a.lastService)==null||x.meter>=Number(a.lastService)))a.lastService=x.meter;
+    addStaff(x.by);if(!id)S.maint.push(x);save();toast('Saved');render();});
+}
+function exportMaint(){const ms=inP(S.maint,rp.from,rp.to).sort((a,b)=>a.ts-b.ts);
+  csv(`plant-services-repairs_${rp.from}_${rp.to}.csv`,[['Date','Machine','Type','Status','Meter','Downtime h','Parts ex GST','Labour ex GST','Vendor','By','Work done'],...ms.map(m=>[dkey(m.ts),asset(m.assetId).name,m.kind,m.status,m.meter,m.downtime,m.parts,m.labourCost,m.vendor,m.by,m.notes])])}
+
+/* ----- Costs & labour ----- */
+let costTab='exp';
+function vCosts(){
+  const m=money2(rp.from,rp.to),p=m.p;
+  const cs=m.cs.slice().sort((a,b)=>b.ts-a.ts),ls=m.ls.slice().sort((a,b)=>b.ts-a.ts);
+  const cats=Object.entries(m.byCat).sort((a,b)=>b[1]-a[1]),cmax=Math.max(1,...cats.map(c=>c[1]));
+  return head('Costs & labour','What it costs to run the site','Log every bill and invoice as an expense, and staff hours in the labour log. Fuel and repairs are logged on their own pages and roll into the totals here.',
+   `<button class="btn" onclick="exportCosts()">Export CSV</button><button class="btn" onclick="labourDlg()">Log labour hours</button><button class="btn pri" onclick="costDlg()">Add expense</button>`)+
+  periodBar('Amounts ex GST')+
+  `<div class="grid g4 mt">
+   <div class="card kpi feature"><div class="l">Total operating cost</div><div class="v">${m0(m.costs)}</div><div class="h">Fuel, labour, repairs, disposal and expenses</div></div>
+   <div class="card kpi"><div class="l">Expenses</div><div class="v">${m0(m.exp)}</div><div class="h">${cs.length} item${cs.length===1?'':'s'} logged</div></div>
+   <div class="card kpi"><div class="l">Labour</div><div class="v">${m0(m.labour)}</div><div class="h">${Math.round(m.hours).toLocaleString('en-AU')} hours logged</div></div>
+   <div class="card kpi"><div class="l">Cost per tonne received</div><div class="v">${p.received?m0(m.costs/p.received):'—'}</div><div class="h">${t1(p.received)} t received</div></div>
+  </div>
+  <div class="card mt"><div class="row" style="justify-content:space-between;margin-bottom:12px"><div class="seg"><button type="button" class="${costTab==='exp'?'on':''}" onclick="costTab='exp';render()">Expenses</button><button type="button" class="${costTab==='lab'?'on':''}" onclick="costTab='lab';render()">Labour</button></div></div>
+  ${costTab==='exp'?
+   (cats.length?`<div style="margin-bottom:18px">${cats.map(([c,v])=>`<div class="sp"><div class="nm">${esc(c)}</div><div class="bar"><i style="width:${v/cmax*100}%"></i></div><div class="q">${money(v)}</div></div>`).join('')}</div>`:'')+
+   (cs.length?`<div class="tw"><table><thead><tr><th>Date</th><th>Category</th><th>Description</th><th>Supplier</th><th>Ref</th><th class="num">Amount</th></tr></thead><tbody>${cs.map(c=>`<tr onclick="costDlg('${c.id}')" style="cursor:pointer"><td class="mono">${dt(c.ts)}</td><td>${esc(c.category)}</td><td>${esc(c.description)}</td><td>${esc(c.supplier)}</td><td class="mono">${esc(c.ref)}</td><td class="num">${money(c.amount)}</td></tr>`).join('')}</tbody></table></div>`:`<div class="empty"><b>No expenses in this period</b>Power bills, grease, parts, hire, levies, freight, contractors — anything that costs the site money.</div>`)
+  :(ls.length?`<div class="tw"><table><thead><tr><th>Date</th><th>Staff</th><th>Role</th><th class="num">Hours</th><th class="num">Rate $/h</th><th class="num">Cost</th><th>Notes</th></tr></thead><tbody>${ls.map(l=>`<tr onclick="labourDlg('${l.id}')" style="cursor:pointer"><td class="mono">${dt(l.ts)}</td><td>${esc(l.staff)}</td><td>${esc(l.role)}</td><td class="num">${l.hours??'—'}</td><td class="num">${l.rate!=null?money(l.rate):'—'}</td><td class="num">${l.rate!=null?money((+l.hours||0)*l.rate):'—'}</td><td>${esc(l.notes)}</td></tr>`).join('')}</tbody></table></div>`:`<div class="empty"><b>No labour logged in this period</b>Log hours per person per day. Add an hourly rate (on-costs included) to put labour into the financials.</div>`)}
+  </div>`;
+}
+function costDlg(id){
+  const c=id?S.costs.find(x=>x.id===id):{ts:Date.now(),category:'Electricity'};
+  const sup=[...new Set(S.costs.map(x=>x.supplier).filter(Boolean))];
+  openDlg(id?'Expense':'Add an expense',`<div class="form">
+   <div class="f"><label>Date</label><input type="date" name="d" value="${dkey(c.ts)}" required></div>
+   <div class="f"><label>Category</label><select name="category">${opts(COST_CATS,c.category)}</select></div>
+   <div class="f wide"><label>Description</label><input name="description" value="${esc(c.description)}" required placeholder="e.g. Powercor bill, Sept · 2 drums of grease"></div>
+   <div class="f"><label>Supplier</label><input name="supplier" value="${esc(c.supplier)}" list="csup"><datalist id="csup">${sup.map(x=>`<option value="${esc(x)}">`).join('')}</datalist></div>
+   <div class="f"><label>Amount $ (ex GST)</label><input name="amount" type="number" step="0.01" min="0" value="${c.amount??''}" required></div>
+   <div class="f"><label>Invoice ref</label><input name="ref" value="${esc(c.ref)}"></div>
+   <div class="f"><label>Entered by</label><input name="by" list="sl6" value="${esc(c.by)}">${staffList('sl6')}</div></div>
+   <div class="note mt">Log fuel on the Fuel page and machine repairs on Plant & fleet, so they aren't counted twice.</div>`,
+  (id?delBtn('costs',id):'')+okBtns,
+  v=>{const x=id?c:{id:uid(),siteId:S.site};
+    Object.assign(x,{ts:new Date(v.d+'T12:00').getTime(),category:v.category,description:v.description.trim(),supplier:v.supplier.trim(),amount:num(v.amount),ref:v.ref.trim(),by:v.by.trim()});
+    addStaff(x.by);if(!id)S.costs.push(x);save();toast('Expense saved');render();});
+}
+function labourDlg(id){
+  const l=id?S.labour.find(x=>x.id===id):{ts:Date.now(),role:'Floor & sorting'};
+  openDlg(id?'Labour entry':'Log labour hours',`<div class="form">
+   <div class="f"><label>Date</label><input type="date" name="d" value="${dkey(l.ts)}" required></div>
+   <div class="f"><label>Staff member</label><input name="staff" list="sl7" value="${esc(l.staff)}" required onchange="labourRate(this.value)">${staffList('sl7')}</div>
+   <div class="f"><label>Role</label><select name="role">${opts(ROLES,l.role)}</select></div>
+   <div class="f"><label>Hours</label><input name="hours" type="number" step="0.25" min="0" value="${l.hours??''}" required></div>
+   <div class="f"><label>Hourly rate $ (with on-costs)</label><input name="rate" type="number" step="0.01" min="0" value="${l.rate??''}"><div class="hint">Remembers the last rate used for this person</div></div>
+   <div class="f wide"><label>Notes</label><input name="notes" value="${esc(l.notes)}"></div></div>`,
+  (id?delBtn('labour',id):'')+okBtns,
+  v=>{const x=id?l:{id:uid(),siteId:S.site};
+    Object.assign(x,{ts:new Date(v.d+'T12:00').getTime(),staff:v.staff.trim(),role:v.role,hours:num(v.hours),rate:num(v.rate),notes:v.notes.trim()});
+    addStaff(x.staff);if(!id)S.labour.push(x);save();toast('Hours saved');render();});
+}
+function labourRate(name){const f=$('#dlgform');if(!f.rate||f.rate.value)return;const last=S.labour.filter(l=>l.staff===name&&l.rate!=null).sort((a,b)=>b.ts-a.ts)[0];if(last)f.rate.value=last.rate}
+function exportCosts(){const m=money2(rp.from,rp.to);
+  csv(`costs-labour_${rp.from}_${rp.to}.csv`,[['Type','Date','Category / staff','Description / role','Supplier','Ref','Hours','Rate','Amount ex GST'],
+   ...m.cs.sort((a,b)=>a.ts-b.ts).map(c=>['Expense',dkey(c.ts),c.category,c.description,c.supplier,c.ref,'','',c.amount]),
+   ...m.ls.sort((a,b)=>a.ts-b.ts).map(l=>['Labour',dkey(l.ts),l.staff,l.role,'','',l.hours,l.rate,l.rate!=null?((+l.hours||0)*l.rate).toFixed(2):''])])}
+
+/* ----- Financials ----- */
+function vMoney(){
+  const m=money2(rp.from,rp.to),p=m.p,t=p.received;
+  const margin=m.revenue?m.net/m.revenue:null,lmax=Math.max(1,...m.lines.map(x=>x[1]));
+  const byStream=S.streams.map(s=>{const os=p.os.filter(o=>o.streamId===s.id&&num(o.revenue)!=null);const tn=sum(os,o=>o.tonnes),rv=sum(os,o=>o.revenue);return {s,tn,rv}}).filter(x=>x.rv).sort((a,b)=>b.rv-a.rv);
+  const opsH=m.hours;
+  return head('Financials','Site profit and loss','Revenue is gate fees plus commodity sales on outbound loads. Costs are fuel purchases, labour, plant repairs, outbound disposal and haulage, and every expense logged. All amounts ex GST.',
+   `<button class="btn" onclick="window.print()">Print</button><button class="btn pri" onclick="exportMoney()">Export CSV</button>`)+
+  periodBar('Ex GST · gate fees converted from the GST-inclusive amount charged')+
+  `<div class="grid g4 mt">
+   <div class="card kpi"><div class="l">Revenue</div><div class="v">${m0(m.revenue)}</div><div class="h">${m0(m.gateEx)} gate fees · ${m0(m.sales)} sales</div></div>
+   <div class="card kpi"><div class="l">Operating costs</div><div class="v">${m0(m.costs)}</div><div class="h">Everything logged in the period</div></div>
+   <div class="card kpi feature"><div class="l">Net result</div><div class="v">${m0(m.net)}</div><div class="h">Margin ${margin==null?'—':(margin*100).toFixed(1)+'%'}</div></div>
+   <div class="card kpi"><div class="l">Diversion</div><div class="v">${p.div==null?'—':(p.div*100).toFixed(1)+'<small>%</small>'}</div><div class="h">${t1(p.recovered)} t recovered of ${t1(t)} t</div></div>
+  </div>
+  <div class="grid g4 mt">
+   <div class="card kpi sm"><div class="l">Revenue per tonne</div><div class="v">${t?m0(m.revenue/t):'—'}</div><div class="h">Per tonne received</div></div>
+   <div class="card kpi sm"><div class="l">Cost per tonne</div><div class="v">${t?m0(m.costs/t):'—'}</div><div class="h">Per tonne received</div></div>
+   <div class="card kpi sm"><div class="l">Net per tonne</div><div class="v ${m.net<0?'neg':''}">${t?m0(m.net/t):'—'}</div><div class="h">What each tonne leaves behind</div></div>
+   <div class="card kpi sm"><div class="l">Tonnes per labour hour</div><div class="v">${opsH&&t?(t/opsH).toFixed(2):'—'}</div><div class="h">${Math.round(opsH).toLocaleString('en-AU')} hours logged</div></div>
+  </div>
+  <div class="card mt"><h2>Tonnes in and out</h2><div class="legend"><span><i style="background:var(--acc)"></i>In over the gate</span><span><i style="background:var(--ink)"></i>Out to market or disposal</span></div><div class="chartwrap">${flowChart(rp.from,rp.to)}</div></div>
+  <div class="grid g2 mt">
+   <div class="card"><h2>Where the money goes</h2>${m.lines.length?m.lines.map(([k,v])=>`<div class="sp"><div class="nm">${esc(k)}</div><div class="bar"><i style="width:${v/lmax*100}%"></i></div><div class="q">${money(v)}</div></div>`).join(''):`<div class="empty" style="padding:24px"><b>No costs logged in this period</b>Fuel, labour, repairs and expenses will show here.</div>`}</div>
+   <div class="card"><h2>Fuel & plant</h2>
+     <div class="sp"><div class="nm">Fuel spend</div><div></div><div class="q">${money(m.f.spend)}</div></div>
+     <div class="sp"><div class="nm">Litres per tonne received</div><div></div><div class="q">${t&&m.f.litres?(m.f.litres/t).toFixed(2)+' L':'—'}</div></div>
+     <div class="sp"><div class="nm">Fuel cost per tonne</div><div></div><div class="q">${t&&m.f.spend?money(m.f.spend/t):'—'}</div></div>
+     <div class="sp"><div class="nm">Repairs & servicing</div><div></div><div class="q">${money(m.maint)}</div></div>
+     <div class="sp"><div class="nm">Downtime</div><div></div><div class="q">${Math.round(sum(m.ms,x=>x.downtime))} h</div></div>
+   </div>
+  </div>
+  <div class="card mt"><h2>Commodity sales by stream</h2>${byStream.length?`<div class="tw"><table><thead><tr><th>Stream</th><th class="num">Tonnes sold</th><th class="num">Sales ex GST</th><th class="num">$ per tonne</th></tr></thead><tbody>${byStream.map(x=>`<tr><td>${esc(x.s.name)}</td><td class="num">${t1(x.tn)}</td><td class="num">${money(x.rv)}</td><td class="num">${x.tn?money(x.rv/x.tn):'—'}</td></tr>`).join('')}</tbody></table></div>`:`<div class="empty" style="padding:24px"><b>No sales recorded in this period</b>Add a sale value to outbound loads that are sold.</div>`}</div>
+  <p class="note mt">These figures are only as complete as what's logged here. A bill that isn't entered isn't in the result — use this alongside the accounts, not instead of them.</p>`;
+}
+function exportMoney(){const m=money2(rp.from,rp.to),site=S.sites.find(s=>s.id===S.site),t=m.p.received;
+  csv(`site-pl_${rp.from}_${rp.to}.csv`,[['Site',site?site.name:''],['Period',rp.from+' to '+rp.to],['All amounts ex GST'],[],
+   ['Revenue'],['Gate fees',m.gateEx.toFixed(2)],['Commodity sales',m.sales.toFixed(2)],['Total revenue',m.revenue.toFixed(2)],[],
+   ['Costs'],...m.lines.map(([k,v])=>[k,v.toFixed(2)]),['Total costs',m.costs.toFixed(2)],[],
+   ['Net result',m.net.toFixed(2)],['Tonnes received',t.toFixed(3)],['Revenue per tonne',t?(m.revenue/t).toFixed(2):''],['Cost per tonne',t?(m.costs/t).toFixed(2):''],['Fuel litres per tonne',t?(m.f.litres/t).toFixed(3):''],['Diversion rate',m.p.div==null?'':(m.p.div*100).toFixed(1)+'%']])}
+
+/* ---------- render ---------- */
+function render(){
+  renderNav();
+  const v={today:vToday,gate:vGate,stock:vStock,out:vOut,fuel:vFuel,plant:vPlant,costs:vCosts,money:vMoney,report:vReport,log:vLog,setup:vSetup}[view];
+  $('#main').innerHTML=v();
+}
+function tick(){$('#clock').textContent=new Date().toLocaleString('en-AU',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}
+tick();setInterval(tick,30000);
+(async()=>{
+  const {data:{session}}=await sb.auth.getSession();
+  if(session)start(session);else showLogin();
+  sb.auth.onAuthStateChange((ev)=>{if(ev==='SIGNED_OUT')showLogin()});
+  setInterval(refresh,60000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
+})();
+</script>
+</body>
+</html>
