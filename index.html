@@ -202,12 +202,12 @@ const sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,a
 const SITEKEY='rg-site-ops-site';
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const MAP={
- sites:{t:'sites',f:{id:'id',name:'name',address:'address',tankL:'fuel_tank_l'}},
- streams:{t:'streams',f:{id:'id',name:'name',group:'grp',path:'path',cap:'cap',fee:'fee',sort:'sort',rate:'rate',rateUnit:'rate_unit'}},
+ sites:{t:'sites',f:{id:'id',name:'name',address:'address',tankL:'fuel_tank_l',storageLimit:'storage_limit_m3'}},
+ streams:{t:'streams',f:{id:'id',name:'name',group:'grp',path:'path',cap:'cap',fee:'fee',sort:'sort',rate:'rate',rateUnit:'rate_unit',m3PerT:'m3_per_t',location:'location',rpw:'rpw'}},
  accounts:{t:'accounts',f:{id:'id',name:'name',type:'type'}},
  staff:{t:'staff',f:{id:'id',name:'name'}},
  dests:{t:'dests',f:{id:'id',name:'name'}},
- dockets:{t:'dockets',f:{id:'id',siteId:'site_id',no:'no',ts:'ts',atype:'atype',account:'account',rego:'rego',veh:'veh',streamId:'stream_id',gross:'gross',tare:'tare',vol:'vol',fee:'fee',pay:'pay',by:'by_name',notes:'notes',status:'status',items:'items'}},
+ dockets:{t:'dockets',f:{id:'id',siteId:'site_id',no:'no',ts:'ts',atype:'atype',account:'account',rego:'rego',veh:'veh',streamId:'stream_id',gross:'gross',tare:'tare',vol:'vol',fee:'fee',pay:'pay',by:'by_name',notes:'notes',status:'status',items:'items',council:'council',trackerRef:'tracker_ref'}},
  outbound:{t:'outbound',f:{id:'id',siteId:'site_id',ts:'ts',streamId:'stream_id',destId:'dest_id',path:'path',tonnes:'tonnes',ref:'ref',notes:'notes',revenue:'revenue',cost:'cost'}},
  adjust:{t:'adjust',f:{id:'id',siteId:'site_id',ts:'ts',streamId:'stream_id',tonnes:'tonnes',reason:'reason',by:'by_name'}},
  log:{t:'site_log',f:{id:'id',siteId:'site_id',ts:'ts',type:'type',text:'text',by:'by_name'}},
@@ -216,18 +216,26 @@ const MAP={
  maint:{t:'maintenance',f:{id:'id',siteId:'site_id',ts:'ts',assetId:'asset_id',kind:'kind',status:'status',meter:'meter',downtime:'downtime',parts:'parts_cost',labourCost:'labour_cost',vendor:'vendor',by:'by_name',notes:'notes'}},
  costs:{t:'costs',f:{id:'id',siteId:'site_id',ts:'ts',category:'category',description:'description',supplier:'supplier',amount:'amount',ref:'ref',by:'by_name'}},
  labour:{t:'labour',f:{id:'id',siteId:'site_id',ts:'ts',staff:'staff_name',role:'role',hours:'hours',rate:'rate',notes:'notes'}},
- access:{t:'staff_access',f:{id:'id',email:'email',addedBy:'added_by'}}
+ access:{t:'staff_access',f:{id:'id',email:'email',addedBy:'added_by'}},
+ settings:{t:'settings',f:{id:'id',value:'value'}},
+ nonconf:{t:'nonconform',f:{id:'id',siteId:'site_id',ts:'ts',description:'description',docketNo:'docket_no',location:'location',status:'status',removedTs:'removed_ts',destination:'destination',ref:'ref',by:'by_name',notes:'notes'}},
+ incidents:{t:'incidents',f:{id:'id',siteId:'site_id',ts:'ts',type:'type',description:'description',epa:'epa_notify',epaRef:'epa_ref',epaTs:'epa_ts',actions:'actions',status:'status',by:'by_name'}},
+ checks:{t:'checks',f:{id:'id',siteId:'site_id',ts:'ts',kind:'kind',result:'result',nextDue:'next_due',notes:'notes',by:'by_name'}},
+ meters:{t:'meters',f:{id:'id',siteId:'site_id',ts:'ts',utility:'utility',reading:'reading',notes:'notes',by:'by_name'}},
+ takings:{t:'takings',f:{id:'id',siteId:'site_id',ts:'ts',cash:'cash',card:'card',notes:'notes',by:'by_name'}}
 };
-const ORDER=['access','sites','streams','accounts','staff','dests','assets','dockets','outbound','adjust','log','fuel','maint','costs','labour']; // parents before children
-const NUMF=['gross','tare','vol','tonnes','sort','tankL','rate','items','revenue','cost','meter','serviceEvery','lastService','litres','price','total','downtime','parts','labourCost','amount','hours'];
+const ORDER=['access','settings','sites','streams','accounts','staff','dests','assets','dockets','outbound','adjust','log','fuel','maint','costs','labour','nonconf','incidents','checks','meters','takings']; // parents before children
+const TSF=['ts','removedTs','epaTs','nextDue'];
+const NUMF=['m3PerT','storageLimit','reading','cash','card','gross','tare','vol','tonnes','sort','tankL','rate','items','revenue','cost','meter','serviceEvery','lastService','litres','price','total','downtime','parts','labourCost','amount','hours'];
 function toDb(col,o){const r={};for(const [k,c] of Object.entries(MAP[col].f)){let v=o[k];
-  if(k==='ts')v=v==null?null:new Date(v).toISOString();
+  if(TSF.includes(k))v=v==null||v===''?null:new Date(v).toISOString();
+  else if(k==='rpw')v=v===true;
   else if(k==='active')v=v!==false;
   else if(v===''||v===undefined)v=null;
   else if(NUMF.includes(k)||(k==='cap')||(k==='fee'&&col!=='streams'))v=Number(v);
   r[c]=v}return r}
 function fromDb(col,r){const o={};for(const [k,c] of Object.entries(MAP[col].f)){let v=r[c];
-  if(k==='ts')v=new Date(v).getTime();
+  if(TSF.includes(k))v=v==null?null:new Date(v).getTime();
   else if(col==='streams'&&(k==='cap'||k==='fee'))v=v==null?'':String(v);
   else if(NUMF.includes(k)||k==='fee')v=v==null?null:Number(v);
   else if(v==null)v='';
@@ -287,7 +295,7 @@ const dkey=d=>{d=new Date(d);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+
 const tm=d=>{d=new Date(d);return pad(d.getHours())+':'+pad(d.getMinutes())};
 const dt=d=>new Date(d).toLocaleDateString('en-AU',{day:'numeric',month:'short'});
 const t1=n=>(Math.round(n*100)/100).toLocaleString('en-AU',{minimumFractionDigits:2,maximumFractionDigits:2});
-const money=n=>n===''||n==null||isNaN(n)?'—':'$'+Number(n).toLocaleString('en-AU',{minimumFractionDigits:2,maximumFractionDigits:2});
+const money=n=>n===''||n==null||isNaN(n)?'—':(Number(n)<0?'−':'')+'$'+Math.abs(Number(n)).toLocaleString('en-AU',{minimumFractionDigits:2,maximumFractionDigits:2});
 const num=v=>v===''||v==null?null:Number(v);
 const stream=id=>S.streams.find(s=>s.id===id)||{name:'(removed stream)',path:'recycle'};
 const dest=id=>S.dests.find(s=>s.id===id)||{name:'—'};
@@ -304,9 +312,10 @@ function inRange(ts,from,to){const k=dkey(ts);return k>=from&&k<=to}
 
 /* ---------- nav ---------- */
 const NAV=[['Operations',[['today','Today'],['gate','Gate & weighbridge'],['stock','Stockpiles'],['out','Outbound']]],
- ['Plant & fuel',[['fuel','Fuel'],['plant','Plant & fleet']]],
+ ['Plant, fuel & utilities',[['fuel','Fuel'],['plant','Plant & fleet'],['utilities','Utilities & emissions']]],
  ['Money',[['costs','Costs & labour'],['money','Financials']]],
- ['Reporting',[['report','Diversion report'],['log','Site log']]],
+ ['Compliance & reporting',[['compliance','Compliance & EPA'],['report','Diversion report'],['log','Site log']]],
+ ['Insights',[['insights','Recommendations']]],
  ['Admin',[['setup','Setup']]]];
 const VIEWS=NAV.flatMap(g=>g[1]);
 let view=(location.hash||'#today').slice(1);if(!VIEWS.find(v=>v[0]===view))view='today';
@@ -352,7 +361,7 @@ function vToday(){
   const top=S.streams.filter(s=>soh[s.id]>0.0001).sort((a,b)=>soh[b.id]-soh[a.id]).slice(0,8);
   const recent=here(S.dockets).slice().sort((a,b)=>b.ts-a.ts).slice(0,8);
   const lastLog=here(S.log).slice().sort((a,b)=>b.ts-a.ts).slice(0,5);
-  const al=alerts(),mm=money2(mStart,k);
+  const al=alerts(),mm=money2(mStart,k),ins=insights(mStart,k).filter(x=>x.lvl!=='data'&&x.area!=='Compliance').slice(0,4);
   return head('Today',new Date().toLocaleDateString('en-AU',{weekday:'long',day:'numeric',month:'long'}),'',
     `<button class="btn" onclick="logDlg()">Add log entry</button><button class="btn pri" onclick="docketDlg()">New gate docket</button>`)+
   `<div class="grid g4">
@@ -366,6 +375,7 @@ function vToday(){
     <div class="card kpi sm"><div class="l">Fuel, month to date</div><div class="v">${m0(mm.f.spend)}</div><div class="h">${Math.round(mm.f.litres).toLocaleString('en-AU')} L${mtd.received?' · '+(mm.f.litres/mtd.received).toFixed(2)+' L per tonne':''}</div></div>
     <div class="card kpi sm"><div class="l">Cost per tonne, month to date</div><div class="v">${mtd.received?m0(mm.costs/mtd.received):'—'}</div><div class="h">All logged costs ÷ tonnes received</div></div>
   </div>
+  ${ins.length?`<div class="card mt"><div class="row" style="justify-content:space-between"><h2>Recommendations</h2><button class="btn sm ghost" onclick="go('insights')">All recommendations</button></div>${ins.map(insightRow).join('')}</div>`:''}
   ${al.length?`<div class="card mt"><h2>Needs attention</h2>${al.map(([k,t,a])=>`<div class="alert"><span class="tag ${k}">${k==='res'?'Act now':'Soon'}</span><span class="t">${esc(t)}</span><button class="btn sm" onclick="${a}">Open</button></div>`).join('')}</div>`:''}
   ${onsite.length?`<div class="card mt"><h2>On site now · awaiting weigh-out</h2><div class="tw"><table><thead><tr><th>Docket</th><th>In</th><th>Customer</th><th>Rego</th><th>Stream</th><th class="num">Gross kg</th><th></th></tr></thead><tbody>
    ${onsite.map(d=>`<tr><td class="mono">${esc(d.no)}</td><td class="mono">${tm(d.ts)}</td><td>${esc(d.account||'Public')}</td><td class="mono">${esc(d.rego)}</td><td>${esc(stream(d.streamId).name)}</td><td class="num">${d.gross??'—'}</td><td class="num"><button class="btn sm pri" onclick="docketDlg('${d.id}')">Weigh out</button></td></tr>`).join('')}
@@ -406,7 +416,7 @@ function vGate(){
   <div class="row" style="gap:22px;margin-bottom:6px;font-size:14px;color:var(--muted)"><span><b style="color:var(--ink)">${ds.length}</b> loads</span><span><b style="color:var(--ink)">${t1(tot)} t</b> net</span><span><b style="color:var(--ink)">${money(fees)}</b> gate fees recorded</span></div>
   ${ds.length?`<div class="tw"><table><thead><tr><th>Docket</th><th>Date</th><th>Customer</th><th>Rego</th><th>Stream</th><th class="num">Gross kg</th><th class="num">Tare kg</th><th class="num">Net t</th><th class="num">Fee</th><th>Status</th></tr></thead><tbody>
   ${ds.map(d=>`<tr onclick="docketDlg('${d.id}')" style="cursor:pointer"><td class="mono">${esc(d.no)}</td><td class="mono">${dt(d.ts)} ${tm(d.ts)}</td><td>${esc(d.account||'Public')}<br><span style="font-size:12px;color:var(--dim)">${esc(d.atype||'')}</span></td><td class="mono">${esc(d.rego)}</td><td>${esc(stream(d.streamId).name)}${d.vol?`<br><span style="font-size:12px;color:var(--dim)">${d.vol} m³</span>`:''}</td><td class="num">${d.gross??'—'}</td><td class="num">${d.tare??'—'}</td><td class="num">${d.status==='onsite'?'—':t1(netT(d))}</td><td class="num">${money(d.fee)}</td><td>${d.status==='onsite'?'<span class="tag on">On site</span>':'<span class="tag ok">Complete</span>'}</td></tr>`).join('')}
-  </tbody></table></div>`:`<div class="empty"><b>No dockets in this period</b>Change the dates or log a new load.</div>`}</div>`;
+  </tbody></table></div>`:`<div class="empty"><b>No dockets in this period</b>Change the dates or log a new load.</div>`}</div>`+takingsCard();
 }
 const today0=dkey(new Date());
 let gateFilter={q:'',from:today0.slice(0,8)+'01',to:today0};
@@ -436,6 +446,8 @@ function docketDlg(id){
     <div class="f"><label>Volume m³ (optional)</label><input name="vol" type="number" step="0.1" min="0" value="${d.vol??''}" oninput="feeCalc()"></div>
     <div class="f"><label>Items (optional)</label><input name="items" type="number" step="1" min="0" value="${d.items??''}" oninput="feeCalc()" placeholder="e.g. mattresses, tyres"></div>
     <div class="f"><label>Gate fee $ (inc GST, as charged)</label><input name="fee" type="number" step="0.01" min="0" value="${d.fee??''}" ${d.fee!=null?'data-touched="1"':''} oninput="this.dataset.touched=1"><div class="hint" id="feehint"></div></div>
+    <div class="f"><label>Council area (residents)</label><select name="council">${opts(['',...COUNCILS],d.council||'')}</select><div class="hint">For resident discounts and council reporting</div></div>
+    <div class="f"><label>Waste Tracker ref</label><input name="trackerRef" value="${esc(d.trackerRef)}" placeholder="Reportable priority waste only"></div>
     <div class="f"><label>Payment</label><select name="pay">${opts(['Card','Cash','On account','Free stream','No charge'],d.pay||'Card')}</select></div>
     <div class="f"><label>Gate staff</label><input name="by" list="stafflist" value="${esc(d.by)}"><datalist id="stafflist">${S.staff.map(a=>`<option value="${esc(a.name)}">`).join('')}</datalist></div>
     <div class="f wide"><label>Notes</label><textarea name="notes" rows="2" placeholder="Contamination, items rejected, anything the floor should know">${esc(d.notes)}</textarea></div>
@@ -445,7 +457,7 @@ function docketDlg(id){
   f=>{
     const o=id?d:{id:uid(),siteId:S.site};
     o.no=f.no;o.ts=new Date(f.ts).getTime();o.atype=f.atype;o.account=f.account.trim();o.rego=f.rego.toUpperCase().trim();o.veh=f.veh;o.streamId=f.streamId;
-    o.gross=num(f.gross);o.tare=num(f.tare);o.vol=num(f.vol);o.items=num(f.items);o.fee=num(f.fee);o.pay=f.pay;o.by=f.by.trim();o.notes=f.notes.trim();
+    o.gross=num(f.gross);o.tare=num(f.tare);o.vol=num(f.vol);o.items=num(f.items);o.council=f.council;o.trackerRef=f.trackerRef.trim();o.fee=num(f.fee);o.pay=f.pay;o.by=f.by.trim();o.notes=f.notes.trim();
     o.status=(o.gross!=null&&o.tare==null)?'onsite':'complete';
     if(o.gross!=null&&o.tare!=null&&o.tare>o.gross){toast('Tare is heavier than gross — check the weights');return false}
     if(o.account&&!S.accounts.find(a=>a.name===o.account))S.accounts.push({id:uid(),name:o.account,type:o.atype});
@@ -552,6 +564,7 @@ function vReport(){
    <div class="card"><h2>Where it went</h2>${Object.keys(OUTPATH).map(k=>{const v=byPath[k]||0;const tot=p.recovered+p.residual||1;return `<div class="sp"><div class="nm">${OUTPATH[k]}</div><div class="bar"><i class="${k==='residual'?'hi':''}" style="width:${v/tot*100}%"></i></div><div class="q">${t1(v)} t</div></div>`}).join('')}</div>
    <div class="card"><h2>Gate</h2><div class="sp"><div class="nm">Gate fees recorded</div><div></div><div class="q">${money(p.fees)}</div></div><div class="sp"><div class="nm">Public loads</div><div></div><div class="q">${p.ds.filter(d=>d.atype==='Public').length}</div></div><div class="sp"><div class="nm">Trade, council & group loads</div><div></div><div class="q">${p.ds.filter(d=>d.atype!=='Public').length}</div></div><div class="sp"><div class="nm">Loads with notes / rejections</div><div></div><div class="q">${p.ds.filter(d=>d.notes).length}</div></div></div>
   </div>
+  ${(()=>{const cs=[...new Set(p.ds.map(d=>d.council).filter(Boolean))];return cs.length?`<div class="card mt"><h2>By council area</h2><div class="tw"><table><thead><tr><th>Council area</th><th class="num">Loads</th><th class="num">Tonnes</th><th class="num">Gate fees</th></tr></thead><tbody>${cs.map(c=>{const x=p.ds.filter(d=>d.council===c);return `<tr><td>${esc(c)}</td><td class="num">${x.length}</td><td class="num">${t1(sum(x,netT))}</td><td class="num">${money(sum(x,d=>d.fee))}</td></tr>`}).join('')}</tbody></table></div></div>`:''})()}
   <div class="card mt"><h2>By stream</h2>${rows.length?`<div class="tw"><table><thead><tr><th>Stream</th><th class="num">Loads in</th><th class="num">Received t</th><th class="num">Recovered t</th><th class="num">Residual t</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${esc(x.s.name)}</td><td class="num">${x.loads}</td><td class="num">${t1(x.i)}</td><td class="num">${t1(x.r)}</td><td class="num">${t1(x.l)}</td></tr>`).join('')}
   <tr><td><b>Total</b></td><td class="num"><b>${p.ds.length}</b></td><td class="num"><b>${t1(p.received)}</b></td><td class="num"><b>${t1(p.recovered)}</b></td><td class="num"><b>${t1(p.residual)}</b></td></tr></tbody></table></div>`:`<div class="empty"><b>No movements in this period</b>Pick another period, or log dockets and outbound loads first.</div>`}</div>`;
 }
@@ -582,14 +595,14 @@ function logDlg(){
 function vSetup(){
   return head('Setup','Fill out your site','Everything here is yours to change. Start with sites and streams, then add customers, staff and destinations — or let them build up as you use the gate and outbound forms.')+
   `<div class="grid g2">
-   <div class="card list-edit"><h2>Sites</h2>${S.sites.map(s=>`<div class="item"><input value="${esc(s.name)}" onchange="upd('sites','${s.id}','name',this.value)" style="flex:1" aria-label="Site name"><input value="${esc(s.address)}" placeholder="Address" onchange="upd('sites','${s.id}','address',this.value)" style="flex:1.4" aria-label="Address"><input type="number" min="0" value="${s.tankL??''}" placeholder="Fuel tank L" title="Site fuel tank size in litres" onchange="upd('sites','${s.id}','tankL',num(this.value))" style="width:110px" aria-label="Fuel tank litres">${S.sites.length>1?`<button class="btn sm ghost danger" onclick="rmSite('${s.id}')">Remove</button>`:''}</div>`).join('')}
+   <div class="card list-edit"><h2>Sites</h2>${S.sites.map(s=>`<div class="item"><input value="${esc(s.name)}" onchange="upd('sites','${s.id}','name',this.value)" style="flex:1" aria-label="Site name"><input value="${esc(s.address)}" placeholder="Address" onchange="upd('sites','${s.id}','address',this.value)" style="flex:1.4" aria-label="Address"><input type="number" min="0" value="${s.tankL??''}" placeholder="Fuel tank L" title="Site fuel tank size in litres" onchange="upd('sites','${s.id}','tankL',num(this.value))" style="width:110px" aria-label="Fuel tank litres"><input type="number" min="0" value="${s.storageLimit??''}" placeholder="Storage limit m³" title="Maximum waste stored on site under the EPA registration, in m³" onchange="upd('sites','${s.id}','storageLimit',num(this.value))" style="width:140px" aria-label="Storage limit m3">${S.sites.length>1?`<button class="btn sm ghost danger" onclick="rmSite('${s.id}')">Remove</button>`:''}</div>`).join('')}
     <button class="btn sm mt" onclick="S.sites.push({id:uid(),name:'New site',address:''});save();render()">Add site</button></div>
    <div class="card list-edit"><h2>Customers & accounts</h2>${S.accounts.length?S.accounts.map(a=>`<div class="item"><input value="${esc(a.name)}" onchange="upd('accounts','${a.id}','name',this.value)" style="flex:1" aria-label="Account"><select onchange="upd('accounts','${a.id}','type',this.value)">${opts(['Trade account','Council','Group business','Other'],a.type)}</select><button class="btn sm ghost danger" onclick="rm('accounts','${a.id}')">Remove</button></div>`).join(''):'<p class="sub" style="margin:0 0 6px">None yet. Typing a new name on a docket adds it here.</p>'}
     <button class="btn sm mt" onclick="S.accounts.push({id:uid(),name:'New account',type:'Trade account'});save();render()">Add account</button></div>
   </div>
   <div class="card list-edit mt"><div class="row" style="justify-content:space-between"><h2>Material streams & price list</h2><span style="font-size:13px;color:var(--muted)">Gate price fills in the fee on each docket · capacity drives the stockpile bars</span></div>
-   <div class="tw"><table><thead><tr><th>Stream</th><th>Group</th><th>Default pathway</th><th class="num">Capacity t</th><th class="num">Gate price $</th><th>Charged</th><th></th></tr></thead><tbody>
-   ${S.streams.map(s=>`<tr><td><input value="${esc(s.name)}" onchange="upd('streams','${s.id}','name',this.value)" style="width:100%;min-width:160px"></td><td><input value="${esc(s.group)}" onchange="upd('streams','${s.id}','group',this.value)" style="width:100%;min-width:110px"></td><td><select onchange="upd('streams','${s.id}','path',this.value)">${opts(Object.entries(PATH).map(([id,name])=>({id,name})),s.path)}</select></td><td class="num"><input type="number" min="0" value="${esc(s.cap)}" onchange="upd('streams','${s.id}','cap',this.value)" style="width:90px"></td><td class="num"><input type="number" min="0" step="0.01" value="${s.rate??''}" onchange="upd('streams','${s.id}','rate',num(this.value))" style="width:90px" aria-label="Gate price"></td><td><select onchange="upd('streams','${s.id}','rateUnit',this.value)" aria-label="Charged per">${opts([{id:'',name:'Not set'},...Object.entries(RATEU).map(([id,name])=>({id,name}))],s.rateUnit||'')}</select></td><td><button class="btn sm ghost danger" onclick="rm('streams','${s.id}')">Remove</button></td></tr>`).join('')}
+   <div class="tw"><table><thead><tr><th>Stream</th><th>Group</th><th>Default pathway</th><th class="num">Capacity t</th><th class="num">Gate price $</th><th>Charged</th><th class="num">m³ per t</th><th>Location / bay</th><th>Priority waste</th><th></th></tr></thead><tbody>
+   ${S.streams.map(s=>`<tr><td><input value="${esc(s.name)}" onchange="upd('streams','${s.id}','name',this.value)" style="width:100%;min-width:160px"></td><td><input value="${esc(s.group)}" onchange="upd('streams','${s.id}','group',this.value)" style="width:100%;min-width:110px"></td><td><select onchange="upd('streams','${s.id}','path',this.value)">${opts(Object.entries(PATH).map(([id,name])=>({id,name})),s.path)}</select></td><td class="num"><input type="number" min="0" value="${esc(s.cap)}" onchange="upd('streams','${s.id}','cap',this.value)" style="width:90px"></td><td class="num"><input type="number" min="0" step="0.01" value="${s.rate??''}" onchange="upd('streams','${s.id}','rate',num(this.value))" style="width:90px" aria-label="Gate price"></td><td><select onchange="upd('streams','${s.id}','rateUnit',this.value)" aria-label="Charged per">${opts([{id:'',name:'Not set'},...Object.entries(RATEU).map(([id,name])=>({id,name}))],s.rateUnit||'')}</select></td><td class="num"><input type="number" min="0" step="0.1" value="${s.m3PerT??''}" onchange="upd('streams','${s.id}','m3PerT',num(this.value))" style="width:80px" aria-label="m3 per tonne"></td><td><input value="${esc(s.location)}" onchange="upd('streams','${s.id}','location',this.value)" style="width:100%;min-width:110px" aria-label="Location"></td><td style="text-align:center"><input type="checkbox" ${s.rpw===true?'checked':''} onchange="upd('streams','${s.id}','rpw',this.checked)" aria-label="Reportable priority waste"></td><td><button class="btn sm ghost danger" onclick="rm('streams','${s.id}')">Remove</button></td></tr>`).join('')}
    </tbody></table></div>
    <button class="btn sm mt" onclick="S.streams.push({id:uid(),name:'New stream',group:'Other',path:'recycle',cap:'',fee:'',sort:S.streams.reduce((m,x)=>Math.max(m,x.sort||0),0)+1});save();render()">Add stream</button></div>
   <div class="grid g2 mt">
@@ -601,6 +614,15 @@ function vSetup(){
   <div class="card list-edit mt"><h2>Who can sign in</h2><p class="sub" style="margin:0 0 10px">Only these emails can see or enter anything, even with a working login. Adding an email here gives access; the login itself is created in Supabase (Authentication → Users → Add user).</p>
    ${S.access.map(a=>`<div class="item"><input value="${esc(a.email)}" readonly style="flex:1" aria-label="Approved email">${a.email.toLowerCase()===String(S.user).toLowerCase()?'<span class="tag ok">You</span>':`<button class="btn sm ghost danger" onclick="rmAccess('${a.id}')">Remove</button>`}</div>`).join('')}
    <div class="item"><input id="newacc" type="email" placeholder="name@company.com.au" style="flex:1" aria-label="New approved email"><button class="btn sm pri" onclick="addAccess()">Add</button></div></div>
+  <div class="card mt"><h2>Targets & factors</h2><p class="sub" style="margin:0 0 12px">Used by the reports and recommendations. Emission factors default to the National Greenhouse Accounts Factors 2025 — check them against the current edition before formal reporting.</p>
+   <div class="form">
+    <div class="f"><label>Diversion target %</label><input type="number" min="0" max="100" step="0.1" value="${esc(S.settings.find(x=>x.id==='div_target')?.value||'')}" onchange="setSetting('div_target',this.value)" placeholder="e.g. 90"></div>
+    <div class="f"><label>Landfill levy $ per tonne</label><input type="number" min="0" step="0.01" value="${esc(S.settings.find(x=>x.id==='levy')?.value||'')}" onchange="setSetting('levy',this.value)" placeholder="Check your levy zone"><div class="hint">EPA rates from 1 July 2026: $177.19 metro, $155.95 rural industrial, $88.42 rural municipal</div></div>
+    <div class="f"><label>Diesel kg CO₂-e per L</label><input type="number" step="0.01" value="${esc(setting('f_diesel'))}" onchange="setSetting('f_diesel',this.value)"></div>
+    <div class="f"><label>Petrol kg CO₂-e per L</label><input type="number" step="0.01" value="${esc(setting('f_petrol'))}" onchange="setSetting('f_petrol',this.value)"></div>
+    <div class="f"><label>LPG kg CO₂-e per L</label><input type="number" step="0.01" value="${esc(setting('f_lpg'))}" onchange="setSetting('f_lpg',this.value)"></div>
+    <div class="f"><label>Electricity kg CO₂-e per kWh</label><input type="number" step="0.01" value="${esc(setting('f_elec'))}" onchange="setSetting('f_elec',this.value)"></div>
+   </div></div>
   <div class="card mt"><h2>Account & data</h2><p class="sub" style="margin:0 0 14px">Signed in as <b>${esc(S.user)}</b>. Everything here is saved to the Recycle Group site-operations database and shared with every signed-in staff member.</p>
    <div class="row"><button class="btn" onclick="backup()">Download a copy of all data</button><button class="btn" onclick="signOut()">Sign out</button></div></div>`;
 }
@@ -697,6 +719,9 @@ function alerts(){const a=[];
   here(S.maint).filter(m=>m.status==='Open').forEach(m=>a.push(['res',`${asset(m.assetId).name}: ${m.kind.toLowerCase()} open since ${dt(m.ts)}`,`maintDlg('${m.id}')`]));
   siteAssets().filter(x=>x.active!==false).forEach(x=>{const st=serviceState(x);if(st.k==='over'||st.k==='soon')a.push([st.k==='over'?'res':'on',`${x.name}: ${st.t}`,`maintDlg(null,'${x.id}')`])});
   const soh=stockOnHand();S.streams.forEach(s=>{const c=num(s.cap);if(c&&soh[s.id]/c>.85)a.push(['on',`${s.name} stockpile at ${Math.round(soh[s.id]/c*100)}% of capacity`,`go('stock')`])});
+  const sv=storedVolume();if(sv.limit&&sv.m3/sv.limit>.9)a.push(['res',`Stored waste at ${Math.round(sv.m3/sv.limit*100)}% of the ${sv.limit.toLocaleString('en-AU')} m³ limit`,`go('compliance')`]);
+  here(S.nonconf).filter(x=>x.status!=='Removed'&&daysSince(x.ts)>=14).forEach(x=>a.push([daysSince(x.ts)>21?'res':'on',`Non-conforming waste held ${daysSince(x.ts)} days: ${x.description}`,`ncDlg('${x.id}')`]));
+  here(S.incidents).filter(x=>x.epa==='Not yet decided').forEach(x=>a.push(['res',`${x.type} on ${dt(x.ts)} has no EPA notification decision`,`incDlg('${x.id}')`]));
   const tk=tankLevel();if(tk.cap&&tk.level/tk.cap<.2)a.push(['on',`Site fuel tank is low: about ${Math.max(0,Math.round(tk.level)).toLocaleString('en-AU')} L left`,`go('fuel')`]);
   return a}
 
@@ -937,10 +962,236 @@ function exportMoney(){const m=money2(rp.from,rp.to),site=S.sites.find(s=>s.id==
    ['Costs'],...m.lines.map(([k,v])=>[k,v.toFixed(2)]),['Total costs',m.costs.toFixed(2)],[],
    ['Net result',m.net.toFixed(2)],['Tonnes received',t.toFixed(3)],['Revenue per tonne',t?(m.revenue/t).toFixed(2):''],['Cost per tonne',t?(m.costs/t).toFixed(2):''],['Fuel litres per tonne',t?(m.f.litres/t).toFixed(3):''],['Diversion rate',m.p.div==null?'':(m.p.div*100).toFixed(1)+'%']])}
 
+/* ---------- v4: settings, compliance, utilities & emissions, takings, recommendations ---------- */
+const SETDEF={f_diesel:'2.71',f_petrol:'2.32',f_lpg:'1.56',f_elec:'0.78',div_target:'',levy:''};
+function setting(k){const r=S.settings.find(x=>x.id===k);return r&&r.value!==''&&r.value!=null?r.value:SETDEF[k]}
+function setSetting(k,v){let r=S.settings.find(x=>x.id===k);if(!r){r={id:k,value:''};S.settings.push(r)}r.value=String(v??'');save();toast('Saved')}
+const COUNCILS=['Greater Geelong','Queenscliff','Surf Coast','Golden Plains','Wyndham','Colac Otway','Other council','Not asked'];
+const CHECK_KINDS=['Fire equipment','Fire risk & stockpile separation','Emergency plan review','Stormwater & drains','Dust, odour & litter','Weighbridge test or verification','Housekeeping & signage','Other'];
+const INC_TYPES=['Fire or smoke','Spill or leak','Injury','Near miss','Complaint — odour','Complaint — dust','Complaint — noise','Complaint — other','Illegal dumping at gate','Other'];
+const UTILS={water:['Water','kL'],elec:['Electricity','kWh'],gas:['Gas','MJ'],solar:['Solar generated','kWh']};
+const daysSince=ts=>Math.floor((Date.now()-ts)/864e5);
+const site=()=>S.sites.find(s=>s.id===S.site)||{};
+function prevPeriod(from,to){const a=new Date(from+'T00:00'),b=new Date(to+'T00:00');const len=Math.round((b-a)/864e5)+1;const pt=new Date(a);pt.setDate(pt.getDate()-1);const pf=new Date(pt);pf.setDate(pf.getDate()-len+1);return [dkey(pf),dkey(pt)]}
+
+/* ----- stored volume ----- */
+function storedVolume(){const soh=stockOnHand();let m3=0,unknownT=0;const rows=S.streams.map(s=>{const t=Math.max(0,soh[s.id]||0),d=num(s.m3PerT);const v=d!=null?t*d:null;if(v!=null)m3+=v;else unknownT+=t;return {s,t,v}}).filter(r=>r.t>0.0001);
+  return {rows,m3,unknownT,limit:num(site().storageLimit)}}
+
+/* ----- utilities ----- */
+function meterUsage(from,to){const out={};Object.keys(UTILS).forEach(u=>{const rs=here(S.meters).filter(m=>m.utility===u&&num(m.reading)!=null).sort((a,b)=>a.ts-b.ts);let use=0,cnt=0;
+  for(let i=1;i<rs.length;i++){if(inRange(rs[i].ts,from,to)){const d=Number(rs[i].reading)-Number(rs[i-1].reading);if(d>=0){use+=d;cnt++}}}out[u]={use,cnt,last:rs[rs.length-1]}});return out}
+function emissions(from,to){const f=fuelStats(from,to),u=meterUsage(from,to);const byFuel={};f.buys.forEach(x=>byFuel[x.fuelType]=(byFuel[x.fuelType]||0)+(+x.litres||0));
+  const fac={Diesel:+setting('f_diesel'),Petrol:+setting('f_petrol'),LPG:+setting('f_lpg')};
+  const s1=Object.entries(byFuel).map(([k,l])=>({k,l,t:fac[k]!=null&&!isNaN(fac[k])?l*fac[k]/1000:null}));
+  const elec=Math.max(0,u.elec.use-0),s2=elec*(+setting('f_elec'))/1000;
+  const s1t=s1.reduce((a,x)=>a+(x.t||0),0);return {s1,s1t,elec,s2,total:s1t+s2,u}}
+
+/* ----- takings ----- */
+function takingsRows(days){const out=[];for(let i=0;i<days;i++){const d=new Date();d.setDate(d.getDate()-i);const k=dkey(d);
+  const ds=here(S.dockets).filter(x=>dkey(x.ts)===k);const cash=sum(ds.filter(x=>x.pay==='Cash'),x=>x.fee),card=sum(ds.filter(x=>x.pay==='Card'),x=>x.fee);
+  const t=here(S.takings).find(x=>dkey(x.ts)===k);if(ds.length||t)out.push({k,cash,card,t,vc:t&&num(t.cash)!=null?num(t.cash)-cash:null,vd:t&&num(t.card)!=null?num(t.card)-card:null})}return out}
+
+/* ----- Compliance page ----- */
+function vCompliance(){
+  const sv=storedVolume(),nc=here(S.nonconf).sort((a,b)=>b.ts-a.ts),held=nc.filter(x=>x.status!=='Removed');
+  const inc=here(S.incidents).sort((a,b)=>b.ts-a.ts),openInc=inc.filter(x=>x.status!=='Closed');
+  const ch=here(S.checks).sort((a,b)=>b.ts-a.ts),overdue=latestChecks().filter(c=>num(c.nextDue)!=null&&c.nextDue<Date.now());
+  const rpwMissing=here(S.dockets).filter(d=>stream(d.streamId).rpw===true&&!d.trackerRef);
+  const pct=sv.limit?sv.m3/sv.limit:null;
+  return head('Compliance & EPA','Registration, records and risk','The records a waste and resource recovery site is expected to keep: what is stored and where, waste that should not have been accepted, incidents and complaints, and routine site checks. Check every requirement against your own EPA registration.',
+   `<button class="btn" onclick="exportCompliance()">Export CSV</button><button class="btn" onclick="checkDlg()">Log a site check</button><button class="btn" onclick="incDlg()">Log incident or complaint</button><button class="btn pri" onclick="ncDlg()">Hold non-conforming waste</button>`)+
+  `<div class="grid g4">
+   <div class="card kpi ${pct!=null&&pct>.9?'feature':''}"><div class="l">Waste stored on site</div><div class="v">${Math.round(sv.m3).toLocaleString('en-AU')}<small>m³</small></div><div class="h">${sv.limit?`${Math.round(pct*100)}% of the ${sv.limit.toLocaleString('en-AU')} m³ limit`:'Set the storage limit in Setup'}${sv.unknownT>0?` · ${t1(sv.unknownT)} t has no m³ factor`:''}</div>${sv.limit?`<div class="bar" style="margin-top:10px"><i class="${pct>.9?'hi':''}" style="width:${Math.min(100,pct*100)}%"></i></div>`:''}</div>
+   <div class="card kpi"><div class="l">Non-conforming waste held</div><div class="v">${held.length}</div><div class="h">${held.length?'Oldest held '+Math.max(...held.map(x=>daysSince(x.ts)))+' days':'Nothing in the holding area'}</div></div>
+   <div class="card kpi"><div class="l">Open incidents & complaints</div><div class="v">${openInc.length}</div><div class="h">${openInc.filter(x=>x.epa==='Not yet decided').length} awaiting an EPA notification decision</div></div>
+   <div class="card kpi"><div class="l">Checks overdue</div><div class="v">${overdue.length}</div><div class="h">${overdue.length?esc(overdue.map(c=>c.kind).join(', ')):'All checks current'}</div></div>
+  </div>
+  <div class="card mt"><h2>Stored on site, by stream</h2>${sv.rows.length?`<div class="tw"><table><thead><tr><th>Stream</th><th>Location / bay</th><th class="num">Tonnes</th><th class="num">m³ per tonne</th><th class="num">Est. m³</th></tr></thead><tbody>${sv.rows.map(r=>`<tr><td>${esc(r.s.name)}${r.s.rpw===true?' <span class="tag res">Priority waste</span>':''}</td><td>${esc(r.s.location)||'<span style="color:var(--dim)">Not set</span>'}</td><td class="num">${t1(r.t)}</td><td class="num">${num(r.s.m3PerT)??'—'}</td><td class="num">${r.v==null?'—':Math.round(r.v).toLocaleString('en-AU')}</td></tr>`).join('')}</tbody></table></div><p style="font-size:12px;color:var(--dim);margin:10px 0 0">Volume is estimated from tonnes on hand × each stream's m³-per-tonne factor (set in Setup). Correct it with a stocktake adjustment on Stockpiles.</p>`:`<div class="empty" style="padding:24px"><b>Nothing on hand</b>Stored volume builds from gate dockets less outbound loads.</div>`}</div>
+  ${rpwMissing.length?`<div class="card mt"><h2>Priority waste without a Waste Tracker reference</h2><p class="sub" style="margin:0 0 10px">These dockets are for streams flagged as reportable priority waste in Setup but have no Waste Tracker reference.</p><div class="tw"><table><tbody>${rpwMissing.slice(0,30).map(d=>`<tr onclick="docketDlg('${d.id}')" style="cursor:pointer"><td class="mono">${esc(d.no)}</td><td class="mono">${dt(d.ts)}</td><td>${esc(stream(d.streamId).name)}</td><td>${esc(d.account||'Public')}</td></tr>`).join('')}</tbody></table></div></div>`:''}
+  <div class="card mt"><h2>Non-conforming waste register</h2>${nc.length?`<div class="tw"><table><thead><tr><th>Received</th><th>What</th><th>Docket</th><th>Held at</th><th>Status</th><th>Removed to</th></tr></thead><tbody>${nc.map(x=>{const d=daysSince(x.ts),left=21-d;return `<tr onclick="ncDlg('${x.id}')" style="cursor:pointer"><td class="mono">${dt(x.ts)}</td><td>${esc(x.description)}</td><td class="mono">${esc(x.docketNo)}</td><td>${esc(x.location)}</td><td>${x.status==='Removed'?`<span class="tag ok">Removed ${x.removedTs?dt(x.removedTs):''}</span>`:`<span class="tag ${left<0?'res':left<=7?'on':''}">${left<0?'Overdue by '+(-left)+' days':left+' days left of 21'}</span>`}</td><td>${esc(x.destination)}</td></tr>`}).join('')}</tbody></table></div>`:`<div class="empty" style="padding:24px"><b>Nothing held</b>Log any load or item that shouldn't have been accepted. It goes to the signposted holding area and the 21-day clock starts.</div>`}</div>
+  <div class="card mt"><h2>Incidents & complaints</h2>${inc.length?`<div class="tw"><table><thead><tr><th>Date</th><th>Type</th><th>What happened</th><th>EPA</th><th>Status</th></tr></thead><tbody>${inc.map(x=>`<tr onclick="incDlg('${x.id}')" style="cursor:pointer"><td class="mono">${dt(x.ts)} ${tm(x.ts)}</td><td>${esc(x.type)}</td><td>${esc(x.description)}</td><td><span class="tag ${x.epa==='Not yet decided'?'res':x.epa==='Notified'?'on':''}">${esc(x.epa)}${x.epaRef?' · '+esc(x.epaRef):''}</span></td><td><span class="tag ${x.status==='Closed'?'ok':'on'}">${esc(x.status)}</span></td></tr>`).join('')}</tbody></table></div>`:`<div class="empty" style="padding:24px"><b>No incidents or complaints logged</b>Fires, spills, injuries, near misses and community complaints about odour, dust or noise all go here.</div>`}</div>
+  <div class="card mt"><h2>Site checks</h2>${ch.length?`<div class="tw"><table><thead><tr><th>Date</th><th>Check</th><th>Result</th><th>Next due</th><th>Notes</th><th>By</th></tr></thead><tbody>${ch.map(x=>`<tr onclick="checkDlg('${x.id}')" style="cursor:pointer"><td class="mono">${dt(x.ts)}</td><td>${esc(x.kind)}</td><td><span class="tag ${x.result==='Pass'?'ok':'res'}">${esc(x.result)}</span></td><td class="mono">${x.nextDue?`<span style="${x.nextDue<Date.now()&&latestChecks().includes(x)?'color:var(--bad);font-weight:600':''}">${dt(x.nextDue)}</span>`:'—'}</td><td>${esc(x.notes)}</td><td>${esc(x.by)}</td></tr>`).join('')}</tbody></table></div>`:`<div class="empty" style="padding:24px"><b>No checks logged</b>Fire equipment, stockpile separation, drains, dust and litter, and weighbridge tests — with the next due date so nothing lapses.</div>`}</div>
+  <p class="note mt">Records here are kept in the database with no automatic deletion, which covers a five-year retention requirement. Daily safety pre-starts and policy sign-offs stay in eCheck.</p>`;
+}
+function latestChecks(){const m={};here(S.checks).forEach(c=>{if(!m[c.kind]||c.ts>m[c.kind].ts)m[c.kind]=c});return Object.values(m)}
+const dateOrNull=v=>v?new Date(v+'T12:00').getTime():null;
+function ncDlg(id){
+  const x=id?S.nonconf.find(r=>r.id===id):{ts:Date.now(),status:'Held'};
+  openDlg(id?'Non-conforming waste':'Hold non-conforming waste',`<div class="form">
+   <div class="f"><label>Date received</label><input type="date" name="d" value="${dkey(x.ts)}" required></div>
+   <div class="f"><label>Gate docket no.</label><input name="docketNo" value="${esc(x.docketNo)}"></div>
+   <div class="f wide"><label>What it is</label><input name="description" value="${esc(x.description)}" required placeholder="e.g. suspected asbestos sheeting in a mixed load"></div>
+   <div class="f"><label>Holding area / location</label><input name="location" value="${esc(x.location)}" placeholder="Signposted holding area"></div>
+   <div class="f"><label>Status</label><select name="status">${opts(['Held','Removed'],x.status)}</select></div>
+   <div class="f"><label>Date removed</label><input type="date" name="rd" value="${x.removedTs?dkey(x.removedTs):''}"></div>
+   <div class="f"><label>Removed to (authorised site)</label><input name="destination" value="${esc(x.destination)}"></div>
+   <div class="f"><label>Transport / disposal ref</label><input name="ref" value="${esc(x.ref)}"></div>
+   <div class="f"><label>By</label><input name="by" list="sl8" value="${esc(x.by)}">${staffList('sl8')}</div>
+   <div class="f wide"><label>Notes</label><input name="notes" value="${esc(x.notes)}"></div></div>
+   <div class="note mt">Asbestos, prescribed waste and hazardous chemicals are not accepted. Anything that slips through is held separately and moved to an authorised site — the register counts down 21 days from receipt.</div>`,
+  (id?delBtn('nonconf',id):'')+okBtns,
+  v=>{const r=id?x:{id:uid(),siteId:S.site};Object.assign(r,{ts:dateOrNull(v.d),docketNo:v.docketNo.trim(),description:v.description.trim(),location:v.location.trim(),status:v.status,removedTs:v.status==='Removed'?(dateOrNull(v.rd)||Date.now()):null,destination:v.destination.trim(),ref:v.ref.trim(),by:v.by.trim(),notes:v.notes.trim()});
+    addStaff(r.by);if(!id)S.nonconf.push(r);save();toast('Saved');render();});
+}
+function incDlg(id){
+  const x=id?S.incidents.find(r=>r.id===id):{ts:Date.now(),type:'Near miss',epa:'Not yet decided',status:'Open'};
+  openDlg(id?'Incident or complaint':'Log incident or complaint',`<div class="form">
+   <div class="f"><label>Date & time</label><input type="datetime-local" name="ts" value="${dkey(x.ts)}T${tm(x.ts)}" required></div>
+   <div class="f"><label>Type</label><select name="type">${opts(INC_TYPES,x.type)}</select></div>
+   <div class="f wide"><label>What happened</label><textarea name="description" rows="3" required>${esc(x.description)}</textarea></div>
+   <div class="f"><label>EPA notification</label><select name="epa">${opts(['Not yet decided','Notified','Not required'],x.epa)}</select><div class="hint">Incidents that cause or may cause harm must be notified to EPA immediately</div></div>
+   <div class="f"><label>EPA reference</label><input name="epaRef" value="${esc(x.epaRef)}"></div>
+   <div class="f"><label>Notified at</label><input type="datetime-local" name="epaTs" value="${x.epaTs?dkey(x.epaTs)+'T'+tm(x.epaTs):''}"></div>
+   <div class="f wide"><label>Actions taken</label><textarea name="actions" rows="2">${esc(x.actions)}</textarea></div>
+   <div class="f"><label>Status</label><select name="status">${opts(['Open','Closed'],x.status)}</select></div>
+   <div class="f"><label>Logged by</label><input name="by" list="sl9" value="${esc(x.by)}">${staffList('sl9')}</div></div>
+   <div class="note mt">Injuries and safety incidents also go into eCheck.</div>`,
+  (id?delBtn('incidents',id):'')+okBtns,
+  v=>{const r=id?x:{id:uid(),siteId:S.site};Object.assign(r,{ts:new Date(v.ts).getTime(),type:v.type,description:v.description.trim(),epa:v.epa,epaRef:v.epaRef.trim(),epaTs:v.epaTs?new Date(v.epaTs).getTime():null,actions:v.actions.trim(),status:v.status,by:v.by.trim()});
+    addStaff(r.by);if(!id)S.incidents.push(r);save();toast('Saved');render();});
+}
+function checkDlg(id){
+  const x=id?S.checks.find(r=>r.id===id):{ts:Date.now(),kind:'Fire equipment',result:'Pass'};
+  openDlg(id?'Site check':'Log a site check',`<div class="form">
+   <div class="f"><label>Date</label><input type="date" name="d" value="${dkey(x.ts)}" required></div>
+   <div class="f"><label>Check</label><select name="kind">${opts(CHECK_KINDS,x.kind)}</select></div>
+   <div class="f"><label>Result</label><select name="result">${opts(['Pass','Action needed','Fail'],x.result)}</select></div>
+   <div class="f"><label>Next due</label><input type="date" name="nd" value="${x.nextDue?dkey(x.nextDue):''}"></div>
+   <div class="f"><label>By</label><input name="by" list="sl10" value="${esc(x.by)}">${staffList('sl10')}</div>
+   <div class="f wide"><label>Notes / actions</label><textarea name="notes" rows="2">${esc(x.notes)}</textarea></div></div>
+   <div class="note mt">A weighbridge used for trade must be pattern approved, verified, and re-verified after any repair that could affect its accuracy. Log each test and verification here.</div>`,
+  (id?delBtn('checks',id):'')+okBtns,
+  v=>{const r=id?x:{id:uid(),siteId:S.site};Object.assign(r,{ts:dateOrNull(v.d),kind:v.kind,result:v.result,nextDue:dateOrNull(v.nd),by:v.by.trim(),notes:v.notes.trim()});
+    addStaff(r.by);if(!id)S.checks.push(r);save();toast('Saved');render();});
+}
+function exportCompliance(){
+  csv(`compliance-registers_${dkey(new Date())}.csv`,[['Register','Date','Type / what','Details','Status','EPA / next due','Reference','By'],
+   ...here(S.nonconf).sort((a,b)=>a.ts-b.ts).map(x=>['Non-conforming waste',dkey(x.ts),x.description,`Docket ${x.docketNo||'—'} · held at ${x.location||'—'}`,x.status+(x.removedTs?' '+dkey(x.removedTs):''),'',x.destination+(x.ref?' · '+x.ref:''),x.by]),
+   ...here(S.incidents).sort((a,b)=>a.ts-b.ts).map(x=>['Incident / complaint',dkey(x.ts)+' '+tm(x.ts),x.type,x.description+(x.actions?' · Actions: '+x.actions:''),x.status,x.epa+(x.epaTs?' '+dkey(x.epaTs):''),x.epaRef,x.by]),
+   ...here(S.checks).sort((a,b)=>a.ts-b.ts).map(x=>['Site check',dkey(x.ts),x.kind,x.notes,x.result,x.nextDue?dkey(x.nextDue):'','',x.by])])}
+
+/* ----- Utilities & emissions page ----- */
+function vUtilities(){
+  const e=emissions(rp.from,rp.to),u=e.u,p=periodStats(rp.from,rp.to),t=p.received;
+  const rs=here(S.meters).sort((a,b)=>b.ts-a.ts).slice(0,60);
+  return head('Utilities & emissions','Water, power and carbon','Read the meters on a regular day each week or month. Usage is the difference between readings. Emissions use National Greenhouse Accounts factors, which you can update in Setup.',
+   `<button class="btn" onclick="exportUtilities()">Export CSV</button><button class="btn pri" onclick="meterDlg()">Log meter reading</button>`)+
+  periodBar('Usage between readings in this period')+
+  `<div class="grid g4 mt">
+   <div class="card kpi"><div class="l">Water</div><div class="v">${Math.round(u.water.use).toLocaleString('en-AU')}<small>kL</small></div><div class="h">${t&&u.water.use?(u.water.use*1000/t).toFixed(0)+' L per tonne received':'Needs two readings in the period'}</div></div>
+   <div class="card kpi"><div class="l">Electricity</div><div class="v">${Math.round(u.elec.use).toLocaleString('en-AU')}<small>kWh</small></div><div class="h">${t&&u.elec.use?(u.elec.use/t).toFixed(1)+' kWh per tonne':'Needs two readings in the period'}${u.solar.use?' · '+Math.round(u.solar.use).toLocaleString('en-AU')+' kWh solar':''}</div></div>
+   <div class="card kpi feature"><div class="l">Emissions, scope 1 + 2</div><div class="v">${t1(e.total)}<small>t CO₂-e</small></div><div class="h">${t?(e.total*1000/t).toFixed(1)+' kg per tonne received':'Fuel and electricity in this period'}</div></div>
+   <div class="card kpi"><div class="l">Gas</div><div class="v">${Math.round(u.gas.use).toLocaleString('en-AU')}<small>MJ</small></div><div class="h">If the site has a gas meter</div></div>
+  </div>
+  <div class="grid g2 mt">
+   <div class="card"><h2>Emissions breakdown</h2>
+    ${e.s1.map(x=>`<div class="sp"><div class="nm">Scope 1 · ${esc(x.k)}</div><div style="font-size:13px;color:var(--muted)">${Math.round(x.l).toLocaleString('en-AU')} L</div><div class="q">${x.t==null?'No factor':t1(x.t)+' t'}</div></div>`).join('')}
+    <div class="sp"><div class="nm">Scope 2 · Grid electricity</div><div style="font-size:13px;color:var(--muted)">${Math.round(e.elec).toLocaleString('en-AU')} kWh</div><div class="q">${t1(e.s2)} t</div></div>
+    <div class="sp"><div class="nm"><b>Total</b></div><div></div><div class="q">${t1(e.total)} t CO₂-e</div></div>
+    <p style="font-size:12px;color:var(--dim);margin:10px 0 0">Factors in use: diesel ${setting('f_diesel')}, petrol ${setting('f_petrol')}, LPG ${setting('f_lpg')} kg CO₂-e per litre; electricity ${setting('f_elec')} kg per kWh (Victoria, location-based). Defaults are National Greenhouse Accounts Factors 2025 — check them against the current edition before formal reporting. Avoided emissions from recycling are not counted here.</p></div>
+   <div class="card"><h2>Latest readings</h2>${Object.entries(UTILS).map(([k,[n,un]])=>{const l=u[k].last;return `<div class="sp"><div class="nm">${n}</div><div style="font-size:13px;color:var(--muted)">${l?dt(l.ts):'No reading yet'}</div><div class="q">${l?Number(l.reading).toLocaleString('en-AU')+' '+un:'—'}</div></div>`}).join('')}</div>
+  </div>
+  <div class="card mt"><h2>Meter readings</h2>${rs.length?`<div class="tw"><table><thead><tr><th>Date</th><th>Meter</th><th class="num">Reading</th><th>Notes</th><th>By</th></tr></thead><tbody>${rs.map(m=>`<tr onclick="meterDlg('${m.id}')" style="cursor:pointer"><td class="mono">${dt(m.ts)}</td><td>${esc((UTILS[m.utility]||[m.utility])[0])}</td><td class="num">${Number(m.reading).toLocaleString('en-AU')} ${esc((UTILS[m.utility]||[,''])[1])}</td><td>${esc(m.notes)}</td><td>${esc(m.by)}</td></tr>`).join('')}</tbody></table></div>`:`<div class="empty"><b>No meter readings yet</b>Start with a reading of each meter today. Usage appears once there are two.</div>`}</div>`;
+}
+function meterDlg(id){
+  const x=id?S.meters.find(r=>r.id===id):{ts:Date.now(),utility:'water'};
+  openDlg(id?'Meter reading':'Log a meter reading',`<div class="form">
+   <div class="f"><label>Date</label><input type="date" name="d" value="${dkey(x.ts)}" required></div>
+   <div class="f"><label>Meter</label><select name="utility">${opts(Object.entries(UTILS).map(([k,[n,un]])=>({id:k,name:n+' ('+un+')'})),x.utility)}</select></div>
+   <div class="f"><label>Reading</label><input name="reading" type="number" step="0.01" min="0" value="${x.reading??''}" required><div class="hint">The number on the meter, not the usage</div></div>
+   <div class="f"><label>By</label><input name="by" list="sl11" value="${esc(x.by)}">${staffList('sl11')}</div>
+   <div class="f wide"><label>Notes</label><input name="notes" value="${esc(x.notes)}" placeholder="e.g. new meter fitted, heavy dust suppression this week"></div></div>`,
+  (id?delBtn('meters',id):'')+okBtns,
+  v=>{const r=id?x:{id:uid(),siteId:S.site};Object.assign(r,{ts:dateOrNull(v.d),utility:v.utility,reading:num(v.reading),by:v.by.trim(),notes:v.notes.trim()});
+    const prev=here(S.meters).filter(m=>m.utility===r.utility&&m.id!==r.id&&m.ts<r.ts).sort((a,b)=>b.ts-a.ts)[0];
+    if(prev&&num(prev.reading)>r.reading&&!confirm('This reading is lower than the last one ('+prev.reading+'). Save anyway? (Use the notes if the meter was replaced.)'))return false;
+    addStaff(r.by);if(!id)S.meters.push(r);save();toast('Reading saved');render();});
+}
+function exportUtilities(){const e=emissions(rp.from,rp.to);
+  csv(`utilities-emissions_${rp.from}_${rp.to}.csv`,[['Period',rp.from+' to '+rp.to],[],['Usage'],...Object.entries(UTILS).map(([k,[n,un]])=>[n+' ('+un+')',e.u[k].use.toFixed(2)]),[],['Emissions (t CO2-e)'],...e.s1.map(x=>['Scope 1 '+x.k+' ('+x.l.toFixed(0)+' L)',x.t==null?'':x.t.toFixed(3)]),['Scope 2 electricity',e.s2.toFixed(3)],['Total',e.total.toFixed(3)],[],
+   ['Factors: diesel '+setting('f_diesel')+', petrol '+setting('f_petrol')+', LPG '+setting('f_lpg')+' kg/L; electricity '+setting('f_elec')+' kg/kWh'],[],['Meter readings'],['Date','Meter','Reading','Notes','By'],...here(S.meters).sort((a,b)=>a.ts-b.ts).map(m=>[dkey(m.ts),(UTILS[m.utility]||[m.utility])[0],m.reading,m.notes,m.by])])}
+
+/* ----- takings (shown on the Gate page) ----- */
+function takingsCard(){const rows=takingsRows(14);
+  return `<div class="card mt"><div class="row" style="justify-content:space-between"><h2>Daily takings</h2><button class="btn sm pri" onclick="takingsDlg()">Close out a day</button></div>
+  <p class="sub" style="margin:0 0 10px">Cash and card fees on the dockets, against what was counted and what the card terminal settled.</p>
+  ${rows.length?`<div class="tw"><table><thead><tr><th>Day</th><th class="num">Cash on dockets</th><th class="num">Cash counted</th><th class="num">Variance</th><th class="num">Card on dockets</th><th class="num">Terminal total</th><th class="num">Variance</th></tr></thead><tbody>${rows.map(r=>`<tr onclick="takingsDlg('${r.k}')" style="cursor:pointer"><td class="mono">${dt(r.k+'T12:00')}</td><td class="num">${money(r.cash)}</td><td class="num">${r.t&&num(r.t.cash)!=null?money(r.t.cash):'—'}</td><td class="num ${r.vc&&Math.abs(r.vc)>=0.01?'neg':''}">${r.vc==null?'—':money(r.vc)}</td><td class="num">${money(r.card)}</td><td class="num">${r.t&&num(r.t.card)!=null?money(r.t.card):'—'}</td><td class="num ${r.vd&&Math.abs(r.vd)>=0.01?'neg':''}">${r.vd==null?'—':money(r.vd)}</td></tr>`).join('')}</tbody></table></div>`:`<div class="empty" style="padding:20px"><b>No takings yet</b>Close out each day once the cash is counted.</div>`}</div>`}
+function takingsDlg(k){
+  k=k||dkey(new Date());const x=here(S.takings).find(t=>dkey(t.ts)===k)||{ts:new Date(k+'T12:00').getTime()};
+  openDlg('Close out the day',`<div class="form">
+   <div class="f"><label>Day</label><input type="date" name="d" value="${k}" required></div>
+   <div class="f"><label>Cash counted $</label><input name="cash" type="number" step="0.01" min="0" value="${x.cash??''}"></div>
+   <div class="f"><label>Card terminal settlement $</label><input name="card" type="number" step="0.01" min="0" value="${x.card??''}"></div>
+   <div class="f"><label>By</label><input name="by" list="sl12" value="${esc(x.by)}">${staffList('sl12')}</div>
+   <div class="f wide"><label>Notes</label><input name="notes" value="${esc(x.notes)}" placeholder="Explain any variance"></div></div>`,
+  (x.id?delBtn('takings',x.id):'')+okBtns,
+  v=>{const day=v.d;let r=here(S.takings).find(t=>dkey(t.ts)===day);if(!r){r={id:uid(),siteId:S.site};S.takings.push(r)}
+    Object.assign(r,{ts:new Date(day+'T12:00').getTime(),cash:num(v.cash),card:num(v.card),by:v.by.trim(),notes:v.notes.trim()});addStaff(r.by);save();toast('Day closed out');render();});
+}
+
+/* ----- Recommendations ----- */
+function insights(from,to){
+  const out=[],add=(lvl,area,title,detail,act)=>out.push({lvl,area,title,detail,act});
+  const [pf,pt]=prevPeriod(from,to),m=money2(from,to),pm=money2(pf,pt),p=m.p,pp=pm.p;
+  const chg=(a,b)=>b?((a-b)/b):null,pc=x=>(x>0?'+':'')+Math.round(x*100)+'%';
+  // money
+  if(p.received&&m.costs&&m.net<0)add('act','Money','The site is running at a loss this period',`${m0(m.costs)} of logged costs against ${m0(m.revenue)} revenue — ${m0(m.net)} net, or ${m0(m.net/p.received)} per tonne.`,`go('money')`);
+  if(p.received&&pp.received&&m.costs&&pm.costs){const c=chg(m.costs/p.received,pm.costs/pp.received);if(c>.1)add('look','Money','Cost per tonne is up '+pc(c),`${m0(m.costs/p.received)} per tonne now against ${m0(pm.costs/pp.received)} in the previous period. Biggest cost: ${m.lines[0]?m.lines[0][0]+' ('+m0(m.lines[0][1])+')':'—'}.`,`go('money')`)}
+  // fuel
+  if(p.received&&pp.received&&m.f.litres&&pm.f.litres){const c=chg(m.f.litres/p.received,pm.f.litres/pp.received);if(c>.15)add('look','Fuel','Fuel per tonne is up '+pc(c),`${(m.f.litres/p.received).toFixed(2)} L per tonne against ${(pm.f.litres/pp.received).toFixed(2)} before. Check idle time, machine condition and double handling on the floor.`,`go('fuel')`)}
+  if(m.f.avg&&pm.f.avg&&chg(m.f.avg,pm.f.avg)>.08)add('look','Fuel','Fuel price paid is up '+pc(chg(m.f.avg,pm.f.avg)),`Averaging $${m.f.avg.toFixed(3)}/L against $${pm.f.avg.toFixed(3)}/L. Worth getting a second supplier quote.`,`go('fuel')`);
+  siteAssets().forEach(a=>{const now=machineUse(a,from,to),bef=machineUse(a,pf,pt);if(now.rate&&bef.rate&&chg(now.rate,bef.rate)>.2)add('look','Plant',`${a.name} is using more fuel per ${a.meterUnit||'hour'}`,`${now.rate.toFixed(1)} L against ${bef.rate.toFixed(1)} last period (${pc(chg(now.rate,bef.rate))}). Often an early sign of a fault or a service due.`,`go('plant')`)});
+  // plant
+  const byA={};m.ms.forEach(x=>{byA[x.assetId]=(byA[x.assetId]||0)+(num(x.parts)||0)+(num(x.labourCost)||0)});const topA=Object.entries(byA).sort((a,b)=>b[1]-a[1])[0];
+  if(topA&&topA[1]>0&&m.maint&&topA[1]/m.maint>.5&&m.ms.length>1)add('look','Plant',`${asset(topA[0]).name} is most of this period's repair bill`,`${m0(topA[1])} of ${m0(m.maint)} in repairs and servicing. Compare against the cost of replacing or hiring.`,`go('plant')`);
+  const down=sum(m.ms,x=>x.downtime);if(down>=24)add('look','Plant',`${Math.round(down)} hours of machine downtime this period`,'Downtime slows the floor and pushes up cost per tonne. Check which machines and whether parts lead times are the cause.',`go('plant')`);
+  // gate & pricing
+  const unpriced=S.streams.filter(s=>s.rateUnit!=='free'&&(num(s.rate)==null||!s.rateUnit)&&p.ds.some(d=>d.streamId===s.id));if(unpriced.length)add('look','Gate',`${unpriced.length} stream${unpriced.length>1?'s':''} received loads with no gate price set`,`${unpriced.slice(0,5).map(s=>s.name).join(', ')}${unpriced.length>5?'…':''}. Setting a price stops fees being missed or keyed inconsistently.`,`go('setup')`);
+  const zero=p.ds.filter(d=>(num(d.fee)||0)===0&&!['Free stream','No charge','On account'].includes(d.pay)&&stream(d.streamId).rateUnit!=='free');if(zero.length>=3)add('look','Gate',`${zero.length} dockets have no fee and no reason`,'They aren\'t marked free, no charge or on account. Either the fee was missed or the payment type is wrong.',`go('gate')`);
+  const tk=takingsRows(7).filter(r=>(r.vc&&Math.abs(r.vc)>=1)||(r.vd&&Math.abs(r.vd)>=1));if(tk.length)add('act','Gate',`Takings didn't balance on ${tk.length} of the last 7 days`,tk.map(r=>dt(r.k+'T12:00')+(r.vc?' cash '+money(r.vc):'')+(r.vd?' card '+money(r.vd):'')).join(' · '),`go('gate')`);
+  const notClosed=takingsRows(7).filter(r=>!r.t&&r.k!==dkey(new Date())&&(r.cash||r.card));if(notClosed.length)add('data','Gate',`${notClosed.length} recent day${notClosed.length>1?'s':''} not closed out`,'Cash and card on the dockets with no count or terminal total recorded.',`go('gate')`);
+  // commodity prices
+  S.streams.forEach(s=>{const a=p.os.filter(o=>o.streamId===s.id&&num(o.revenue)!=null),b=pp.os.filter(o=>o.streamId===s.id&&num(o.revenue)!=null);const ta=sum(a,o=>o.tonnes),tb=sum(b,o=>o.tonnes);
+    if(ta&&tb){const ra=sum(a,o=>o.revenue)/ta,rb=sum(b,o=>o.revenue)/tb,c=chg(ra,rb);if(c<-.15)add('look','Sales',`${s.name} is selling for ${pc(c)} less per tonne`,`${money(ra)}/t against ${money(rb)}/t last period. Check buyer pricing or hold stock if there's room.`,`go('out')`)}});
+  // diversion & landfill
+  const tgt=num(setting('div_target'));if(tgt!=null&&p.div!=null&&p.div*100<tgt)add('act','Diversion',`Diversion is ${(p.div*100).toFixed(1)}% against a ${tgt}% target`,`${t1(p.residual)} t went to landfill. Look at what's in the residual and whether a stream could be separated earlier.`,`go('report')`);
+  const lev=num(setting('levy'));if(lev&&p.residual)add('look','Diversion',`Residual to landfill carries about ${m0(p.residual*lev)} in levy`,`${t1(p.residual)} t at ${money(lev)}/t landfill levy (set in Setup), before the gate fee at landfill.`,`go('report')`);
+  // stockpiles & compliance
+  const sv=storedVolume();if(sv.limit&&sv.m3/sv.limit>.8)add(sv.m3/sv.limit>.9?'act':'look','Compliance',`Stored waste is at ${Math.round(sv.m3/sv.limit*100)}% of the ${sv.limit.toLocaleString('en-AU')} m³ limit`,'Move outbound loads before the limit is reached — exceeding it must be notified to EPA immediately.',`go('compliance')`);
+  if(sv.unknownT>1)add('data','Compliance',`${t1(sv.unknownT)} t on hand has no m³ factor`,'Set m³ per tonne for each stream in Setup so stored volume can be checked against the registration limit.',`go('setup')`);
+  const soh=stockOnHand();S.streams.forEach(s=>{if((soh[s.id]||0)>1){const last=here(S.outbound).filter(o=>o.streamId===s.id).sort((a,b)=>b.ts-a.ts)[0];const firstIn=here(S.dockets).filter(d=>d.streamId===s.id).sort((a,b)=>a.ts-b.ts)[0];const age=last?daysSince(last.ts):firstIn?daysSince(firstIn.ts):0;
+    if(age>=30)add('look','Stockpiles',`${s.name}: ${t1(soh[s.id])} t on hand and nothing out for ${age} days`,'Long-standing stockpiles add fire risk and take up volume. Book an outbound load or check the buyer.',`go('stock')`)}});
+  here(S.nonconf).filter(x=>x.status!=='Removed'&&daysSince(x.ts)>=14).forEach(x=>add(daysSince(x.ts)>21?'act':'look','Compliance',`Non-conforming waste held ${daysSince(x.ts)} days: ${x.description}`,'It must go to an authorised site within 21 days of receipt.',`ncDlg('${x.id}')`));
+  here(S.incidents).filter(x=>x.epa==='Not yet decided').forEach(x=>add('act','Compliance',`No EPA decision recorded for: ${x.type}, ${dt(x.ts)}`,'Record whether EPA was notified. Incidents that may cause harm must be notified immediately.',`incDlg('${x.id}')`));
+  latestChecks().filter(c=>c.nextDue&&c.nextDue<Date.now()).forEach(c=>add('look','Compliance',`${c.kind} check is overdue`,`Was due ${dt(c.nextDue)}.`,`checkDlg()`));
+  if(!here(S.checks).some(c=>c.kind==='Weighbridge test or verification'))add('data','Compliance','No weighbridge test or verification on record','A weighbridge used for trade must be verified, and re-verified after repairs that could affect accuracy. Log the last verification and the next test date.',`checkDlg()`);
+  if(!here(S.checks).some(c=>c.kind==='Emergency plan review'))add('data','Compliance','No fire emergency plan review on record','EPA guidance for combustible waste expects a fire emergency plan. Log when it was last reviewed.',`checkDlg()`);
+  // utilities
+  const u=meterUsage(from,to),pu=meterUsage(pf,pt);if(p.received&&pp.received&&u.water.use&&pu.water.use){const c=chg(u.water.use/p.received,pu.water.use/pp.received);if(c>.2)add('look','Utilities','Water per tonne is up '+pc(c),'Check for leaks, dust-suppression overuse or washdown changes.',`go('utilities')`)}
+  if(p.ds.length&&!here(S.meters).length)add('data','Utilities','No water or power meter readings yet','Read each meter weekly or monthly to track usage and electricity emissions.',`go('utilities')`);
+  // labour
+  if(m.hours&&pm.hours&&p.received&&pp.received){const c=chg(p.received/m.hours,pp.received/pm.hours);if(c<-.15)add('look','Labour','Tonnes per labour hour are down '+pc(c),`${(p.received/m.hours).toFixed(2)} t per hour against ${(pp.received/pm.hours).toFixed(2)} before.`,`go('costs')`)}
+  // data gaps
+  if(p.ds.length>20&&!m.f.buys.length)add('data','Fuel','Loads are coming in but no fuel is logged this period','Without fuel the cost per tonne is understated.',`go('fuel')`);
+  if(p.ds.length>20&&!m.ls.length)add('data','Labour','No labour hours logged this period','Labour is usually the biggest cost — log hours to see the true cost per tonne.',`go('costs')`);
+  if(p.ds.length>20&&!m.cs.length)add('data','Money','No expenses logged this period','Power, grease, parts, levies and freight all sit outside the result until they are entered.',`go('costs')`);
+  const ord={act:0,look:1,data:2};return out.sort((a,b)=>ord[a.lvl]-ord[b.lvl]);
+}
+const LVL={act:['res','Act now'],look:['on','Worth a look'],data:['','Missing data']};
+function insightRow(x){return `<div class="alert"><span class="tag ${LVL[x.lvl][0]}">${LVL[x.lvl][1]}</span><span class="t"><b>${esc(x.title)}</b><br><span style="color:var(--muted);font-size:14px">${esc(x.detail)}</span></span><button class="btn sm" onclick="${x.act}">Open</button></div>`}
+function vInsights(){
+  const ins=insights(rp.from,rp.to),areas=[...new Set(ins.map(x=>x.area))];
+  return head('Recommendations','What the numbers are saying','Plain suggestions from what has been logged: costs, fuel, machines, pricing, stockpiles, compliance and gaps in the data. Each compares the selected period with the one before it.')+
+  periodBar('Compared with the previous period of the same length')+
+  (ins.length?areas.map(a=>`<div class="card mt"><h2>${esc(a)}</h2>${ins.filter(x=>x.area===a).map(insightRow).join('')}</div>`).join(''):`<div class="card mt"><div class="empty"><b>Nothing to flag</b>Nothing stands out in this period. Recommendations get sharper as more weeks of data are logged.</div></div>`)+
+  `<p class="note mt">These are rules applied to the data in this portal, not advice. They are only as good as what's entered, and thresholds are deliberately simple — treat them as prompts to look, not conclusions.</p>`;
+}
+
 /* ---------- render ---------- */
 function render(){
   renderNav();
-  const v={today:vToday,gate:vGate,stock:vStock,out:vOut,fuel:vFuel,plant:vPlant,costs:vCosts,money:vMoney,report:vReport,log:vLog,setup:vSetup}[view];
+  const v={today:vToday,gate:vGate,stock:vStock,out:vOut,fuel:vFuel,plant:vPlant,utilities:vUtilities,costs:vCosts,money:vMoney,compliance:vCompliance,report:vReport,log:vLog,insights:vInsights,setup:vSetup}[view];
   $('#main').innerHTML=v();
 }
 function tick(){$('#clock').textContent=new Date().toLocaleString('en-AU',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}
