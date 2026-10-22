@@ -8,7 +8,7 @@ create table if not exists public.staff_access (
 create unique index if not exists staff_access_email on public.staff_access (lower(email));
 
 insert into public.staff_access (id, email, added_by)
-values ('acc-andy', 'andy@junk.com.au', 'setup')
+values ('acc-andy', 'ryan@junk.com.au', 'setup')  -- id kept from first setup; email changed to Ryan on 22 Oct 2026
 on conflict (id) do nothing;
 
 create or replace function public.is_site_staff() returns boolean
